@@ -1486,6 +1486,7 @@
       }
       dialog::backdrop{background:rgba(8,10,12,.45);}
       dialog input,dialog select{min-height:50px;border-radius:14px !important;font-size:16px !important;}
+      dialog input[type="checkbox"],dialog input[type="radio"]{min-height:0;}
       button.p{background:var(--accent);border-color:var(--accent);color:#fff;}
       /* confirmação e aviso próprios */
       #dCf{text-align:center;}
@@ -1542,6 +1543,61 @@
       .dg-row .dot.alerta{background:var(--dn);} .dg-row .dot.info{background:var(--accent);} .dg-row .dot.ok{background:var(--up);}
       @media (max-width:760px){ .dnw{margin-left:auto !important;margin-right:auto !important;} }
       .dg-fonte{font-size:12px;color:var(--mut);text-align:center;margin:14px 4px 0;line-height:1.5;}
+
+      nav .ti{display:none;}
+      /* ===== PC: tela inteira, menu lateral, edição em tela cheia ===== */
+      @media (min-width:1024px){
+        body{display:grid;grid-template-columns:236px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:24px;padding:0 32px;
+          grid-template-areas:"mk mk" "nv tp" "nv mn";height:100vh;}
+        header,header > .w{display:contents;}
+        .marca{grid-area:mk;max-height:none;opacity:1;margin:0;padding:22px 0 16px;}
+        header .top{grid-area:tp;padding:22px 24px 22px 26px;margin:0 0 4px;}
+        header .top::before{bottom:0;}
+        header .top .tot{font-size:40px;}
+        header .acts{gap:10px;}
+        header .acts .ib,header .acts .icn{width:44px;height:44px;border-radius:14px;}
+        header .acts button.p.icn{width:auto;padding:0 18px 0 14px;}
+        nav#tabs{grid-area:nv;align-self:start;display:flex;flex-direction:column;gap:4px;margin:0;padding:8px;overflow:visible;-webkit-mask-image:none;mask-image:none;
+          background:var(--card);border:1px solid var(--line) !important;border-radius:20px;box-shadow:var(--shadow);}
+        nav#tabs button{width:100%;height:46px !important;justify-content:flex-start;padding:0 14px !important;border:0 !important;border-radius:13px !important;background:transparent !important;color:var(--ink);font-size:14.5px;margin:0 !important;}
+        nav#tabs button:hover{background:var(--s2) !important;}
+        nav#tabs button.on{background:var(--accent) !important;color:#fff !important;}
+        nav#tabs .bdg{margin-left:auto;}
+        nav#tabs .ti{display:grid;place-items:center;width:22px;margin-right:6px;color:var(--mut);}
+        nav#tabs .ti svg{width:21px;height:21px;}
+        nav#tabs button.on .ti{color:#fff;}
+        main{grid-area:mn;padding:16px 0 32px;}
+        main > .w{max-width:none;padding:0;}
+        button,.chip,nav button{cursor:pointer;}
+        /* janelas em tela cheia, conteúdo numa coluna central */
+        dialog:not(#dCf){width:100vw;max-width:none;height:100vh;max-height:none;margin:0;border:0;border-radius:0;overflow-x:hidden;
+          padding:0 max(32px,calc((100vw - 860px)/2)) 0;}
+        dialog:not(#dCf) > .dh{position:sticky;top:0;z-index:3;background:var(--card);padding:22px 0 16px;margin-bottom:20px;}
+        dialog:not(#dCf) > .dh::after,dialog:not(#dCf) > .ac:last-child::before{content:"";position:absolute;left:-100vw;right:-100vw;height:1px;background:var(--line);}
+        dialog:not(#dCf) > .dh::after{bottom:0;}
+        dialog:not(#dCf) > .dh h3{font-size:22px;}
+        dialog:not(#dCf) > .dh .ib{width:44px;height:44px;border-radius:14px;}
+        dialog:not(#dCf) > .ac:last-child{position:sticky !important;bottom:0 !important;background:var(--card);padding:14px 0 18px !important;margin-top:24px !important;z-index:2;}
+        dialog:not(#dCf) > .ac:last-child::before{top:0;}
+        dialog:not(#dCf) > .ac:last-child button{min-width:200px;height:50px;border-radius:14px;font-weight:700;}
+        dialog[open]:not(#dCf){display:flex;flex-direction:column;}
+        dialog[open]:not(#dCf) > *{flex:none;}
+        dialog:not(#dCf) > .ac:last-child{margin-top:auto !important;}
+        dialog:not(#dCf) > .dh .ib{border:1px solid var(--line);background:var(--card);}
+        dialog:not(#dCf) > .dh .ib:hover{background:var(--s2);}
+        dialog input[data-m]{max-width:none;}
+        /* diagnóstico: mesmo formato de destaque dos outros apps */
+        .dg-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);column-gap:28px;align-items:center;padding:22px 26px;}
+        .dg-hero > :not(.row3){grid-column:1;}
+        .dg-hero .row3{grid-column:2;grid-row:1/6;margin-top:0;gap:12px;}
+        .dg-hero .row3 div{padding:14px 16px;border-radius:14px;}
+        .dg-hero .row3 span{font-size:12.5px;}
+        .dg-hero .row3 b{font-size:18px;margin-top:3px;}
+        .dg-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start;}
+        .dg-2 > div{min-width:0;}
+        #dCf{width:440px;padding:28px 24px 20px;}
+        #aviso{inset:auto 32px 28px 32px;}
+      }
     </style>
   </head>
   <body>
@@ -1831,6 +1887,8 @@
         bank: '<path d="M3 10l9-6 9 6M5 10v8M9.500 10v8M14.500 10v8M19 10v8M3 20h18"/>',
         wallet: '<path d="M4 7h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4zM4 7V6a2 2 0 0 1 2-2h10v3M16 14h2"/>',
         briefcase: '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',
+        pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+        spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
       };
       const ic = (n) => `<svg class="i" viewBox="0 0 24 24">${IC[n]}</svg>`;
       // Celular: visual simplificado (sem Assistente, guias só com ícone). No PC nada muda.
@@ -2121,8 +2179,8 @@
         const mob = MOB();
         const tabs = [
           ["resumo", "Resumo", "home"],
-          ["diag", "Diagnóstico", "home"],
-          ...(mob ? [] : [["assist", "Assistente"]]),
+          ["diag", "Diagnóstico", "pulse"],
+          ...(mob ? [] : [["assist", "Assistente", "spark"]]),
           ...S.categories.map((c) => [c.id, c.label, tabIc(c)]),
         ];
         if (!tabs.some((t) => t[0] === TAB)) TAB = "resumo";
@@ -2132,7 +2190,7 @@
           .map((t) =>
             mob
               ? `<button class="${t[0] === TAB ? "on" : ""}" onclick="goS('${t[0]}')">${esc(t[1])}${t[0] === "diag" && NA ? `<span class="bdg">${NA}</span>` : ""}</button>`
-              : `<button class="${t[0] === TAB ? "on" : ""}" onclick="go('${t[0]}')">${esc(t[1])}${t[0] === "assist" && NA ? `<span class="bdg">${NA}</span>` : ""}</button>`,
+              : `<button class="${t[0] === TAB ? "on" : ""}" onclick="go('${t[0]}')"><span class="ti">${ic(t[2] || "wallet")}</span>${esc(t[1])}${t[0] === "assist" && NA ? `<span class="bdg">${NA}</span>` : ""}</button>`,
           )
           .join("");
         $("v").innerHTML =
@@ -2611,8 +2669,8 @@
           <div class="bar"><i style="width:${d.nota || 0}%"></i></div>
           <div class="row3"><div><span>Renda/mês</span><b class="m">${d.renda ? R0(d.renda) : "—"}</b></div><div><span>Gastos/mês</span><b class="m">${d.gs ? R0(d.gs.total) : "—"}</b></div><div><span>Custo de vida</span><b class="m">${d.cm ? R0(d.cm) : "—"}</b></div></div></div>
           <div class="dg-sec">Pilares</div><div class="dg-grid">${pil}</div>
-          <div class="dg-sec">Fluxo de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</div><div class="dg-list">${fluxo}</div>
-          <div class="dg-sec">O que fazer agora<span class="r">${ins.filter((x) => x.lv === "alerta").length} alerta(s)</span></div><div class="dg-list">${lista}</div>
+          <div class="dg-2"><div><div class="dg-sec">Fluxo de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</div><div class="dg-list">${fluxo}</div></div>
+          <div><div class="dg-sec">O que fazer agora<span class="r">${ins.filter((x) => x.lv === "alerta").length} alerta(s)</span></div><div class="dg-list">${lista}</div></div></div>
           <p class="dg-fonte">Fontes: ${esc(fontes.join(" · "))}</p>`;
       }
       /* ---------- Assistente ---------- */
