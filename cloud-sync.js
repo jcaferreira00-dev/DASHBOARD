@@ -51,6 +51,7 @@ const db = initializeFirestore(app, {
 let pararDeOuvirSnapshot = null;
 let pararDeOuvirGastosSnap = null;
 let pararDeOuvirFiadoSnap = null;
+let pararDeOuvirHoleriteSnap = null;
 
 function referenciaDoUsuario(uid) {
   // Coleção exclusiva deste app — cada app da mesma conta Firebase
@@ -159,6 +160,15 @@ window.CloudSync = {
     }, (e) => { if (aoErrar) aoErrar(e); });
   },
 
+  // Resumo do Holerite (cardholerite_usuarios/{uid}, campo "resumo"). Este app SÓ LÊ daqui.
+  ouvirHolerite(uid, callback, aoErrar) {
+    if (pararDeOuvirHoleriteSnap) pararDeOuvirHoleriteSnap();
+    pararDeOuvirHoleriteSnap = onSnapshot(doc(db, "cardholerite_usuarios", uid), (snap) => {
+      const d = snap.exists() ? snap.data() : null;
+      callback(d && d.resumo ? d.resumo : null);
+    }, (e) => { if (aoErrar) aoErrar(e); });
+  },
+
   // Só repassa mudanças confirmadas pelo servidor: ignora o "eco" do próprio salvamento
   // e a cópia antiga guardada no aparelho (que poderia estar atrás da nuvem).
   ouvirMudancas(uid, callback, aoErrar) {
@@ -178,6 +188,7 @@ window.CloudSync = {
       pararDeOuvirGastosSnap();
       pararDeOuvirGastosSnap = null;
     }
+    if (pararDeOuvirHoleriteSnap) { pararDeOuvirHoleriteSnap(); pararDeOuvirHoleriteSnap = null; }
     if (pararDeOuvirFiadoSnap) {
       pararDeOuvirFiadoSnap();
       pararDeOuvirFiadoSnap = null;

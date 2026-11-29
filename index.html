@@ -3,10 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#14342b" />
+    <meta name="theme-color" content="#F3F4F1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0D1012" media="(prefers-color-scheme: dark)" />
+    <script>try{var t=localStorage.getItem('app_tema');if(t==="light"||t==="dark")document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Carteira" />
-    <title>Carteira</title>
+    <meta name="apple-mobile-web-app-title" content="Patrimônio" />
+    <title>Patrimônio</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="icon" href="favicon.ico" />
@@ -1418,14 +1420,140 @@
           border-radius: 18px;
         }
       }
+
+      /* ================= Base comum dos apps (nov/2026) — Patrimônio (cor: azul) ================= */
+      :root{
+        --bg:#F3F4F1; --card:#FFFFFF; --ink:#15191C; --mut:#69727A; --line:#E1E4DF;
+        --acc:#2B59C3; --gold:#2B59C3; --up:#178A4E; --dn:#C93A3A;
+        --accent:#2B59C3; --accent-ink:#2B59C3; --s2:#EEF0EC; --warn:#B7791F;
+        --shadow:0 1px 2px rgba(20,25,28,.05),0 8px 24px -14px rgba(20,25,28,.18);
+      }
+      @media (prefers-color-scheme: dark){
+        :root:not([data-theme="light"]){
+          --bg:#0D1012; --card:#161A1D; --ink:#EEF1F3; --mut:#8E98A1; --line:#272E33;
+          --acc:#7FA3FF; --gold:#7FA3FF; --up:#3DD68C; --dn:#FF6B6B;
+          --accent-ink:#7FA3FF; --s2:#1F2428; --warn:#F2B84B; --shadow:none; color-scheme:dark;
+        }
+      }
+      :root[data-theme="dark"]{
+        --bg:#0D1012; --card:#161A1D; --ink:#EEF1F3; --mut:#8E98A1; --line:#272E33;
+        --acc:#7FA3FF; --gold:#7FA3FF; --up:#3DD68C; --dn:#FF6B6B;
+        --accent-ink:#7FA3FF; --s2:#1F2428; --warn:#F2B84B; --shadow:none; color-scheme:dark;
+      }
+      :root[data-theme="light"]{color-scheme:light;}
+      body{font-family:-apple-system,"SF Pro Text",Inter,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;}
+      .tot{font-family:-apple-system,"SF Pro Display","SF Pro Text",Inter,"Segoe UI",sans-serif;font-weight:700;letter-spacing:-.02em;}
+      .tot .cu,.tot .ce{color:inherit;opacity:.8;}
+      /* marca do app */
+      .marca{display:flex;align-items:center;gap:12px;margin-bottom:12px;max-height:calc(52px * (1 - var(--p)));opacity:calc(1 - var(--p) * 1.6);overflow:hidden;}
+      .marca .logo{width:40px;height:40px;border-radius:12px;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none;}
+      .marca .logo svg{width:22px;height:22px;}
+      .marca h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;line-height:1.2;}
+      .marca p{margin:1px 0 0;font-size:12.5px;color:var(--mut);}
+      /* número principal: cartão na cor do app */
+      header .top{color:#fff;border-radius:22px;padding:16px 16px 18px 18px;align-items:center;position:relative;isolation:isolate;}
+      /* o fundo azul encolhe junto com o cabeçalho, sem ficar por baixo das abas */
+      header .top::before{content:"";position:absolute;left:0;right:0;top:0;bottom:calc(var(--hd0, 0) * 1px * var(--p));background:var(--accent);border-radius:22px;z-index:-1;}
+      header .top .lb{color:rgba(255,255,255,.85);font-size:12px;font-weight:600;letter-spacing:.06em;}
+      header .top .ib,header .top button{background:rgba(255,255,255,.16);border-color:transparent;color:#fff;}
+      header .top button.p{background:#fff;color:var(--accent);}
+      header .top #cfg.sy::after{background:#fff;}
+      @media (max-width:760px){
+        header .top{padding:14px 12px 16px 16px;align-items:flex-start;}
+        header .acts .icn,header .acts .ib{width:44px;height:44px;border-radius:14px;}
+      }
+      /* abas com nome (inclusive no celular) */
+      nav{border-bottom:0;gap:8px;margin-top:12px;padding-bottom:2px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);}
+      nav button,nav.mob button{flex:none !important;height:38px;padding:0 15px !important;border:1px solid var(--line) !important;border-radius:999px !important;background:var(--card) !important;color:var(--mut);font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;}
+      nav button:last-child{margin-right:28px;}
+      nav button.on,nav.mob button.on{background:var(--ink) !important;color:var(--bg) !important;border-color:var(--ink) !important;}
+      nav.mob{overflow-x:auto !important;}
+      nav .bdg{background:var(--dn);color:#fff;}
+      /* cartões e indicadores */
+      .card{border-radius:20px;box-shadow:var(--shadow);}
+      .card h4{font:700 13px -apple-system,"SF Pro Text",Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--ink);}
+      main .kpi,.kpi{border-radius:16px;box-shadow:var(--shadow);}
+      .kpi .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;}
+      .kpi .mut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .bar i{background:var(--accent);}
+      .pgd i.on{background:var(--accent);}
+      /* janelas: título no padrão; no celular viram gaveta que sobe de baixo */
+      dialog{border-radius:24px;}
+      dialog h3{font:700 19px -apple-system,"SF Pro Text",Inter,sans-serif;}
+      @media (max-width:760px){
+        dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:24px 24px 0 0;border:0;padding:26px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;}
+        dialog::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:5px;background:var(--line);}
+      }
+      dialog::backdrop{background:rgba(8,10,12,.45);}
+      dialog input,dialog select{min-height:50px;border-radius:14px !important;font-size:16px !important;}
+      button.p{background:var(--accent);border-color:var(--accent);color:#fff;}
+      /* confirmação e aviso próprios */
+      #dCf{text-align:center;}
+      #dCf .ic{width:52px;height:52px;border-radius:16px;background:rgba(201,58,58,.12);color:var(--dn);display:grid;place-items:center;margin:4px auto 12px;}
+      #dCf .ic.neutro{background:var(--s2);color:var(--ink);}
+      #dCf .ic svg{width:26px;height:26px;}
+      #dCf h3{margin:0;font-size:18px;}
+      #dCf p{color:var(--mut);font-size:14px;margin:6px 8px 18px;}
+      #dCf .bt2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+      #dCf .bt2 button{height:50px;border-radius:14px;font-weight:700;font-size:15px;}
+      #dCf .bt2 .dng{background:var(--dn);border-color:var(--dn);color:#fff;}
+      #aviso{position:fixed;inset:auto 16px calc(20px + env(safe-area-inset-bottom)) 16px;margin:0 auto;max-width:560px;border:0;background:var(--ink);color:var(--bg);border-radius:16px;padding:13px 16px;font-size:14px;font-weight:600;box-shadow:0 12px 30px -10px rgba(0,0,0,.4);}
+      #aviso:not(:popover-open){display:none;}
+      /* ===== Diagnóstico ===== */
+      .dg-hero{background:var(--accent);color:#fff;border-radius:22px;padding:18px;margin-bottom:14px;}
+      .dg-hero .k{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.85;}
+      .dg-hero .sc{display:flex;align-items:baseline;gap:10px;margin-top:4px;}
+      .dg-hero .sc b{font-size:40px;font-weight:700;letter-spacing:-.02em;line-height:1.05;}
+      .dg-hero .sc span{font-size:16px;opacity:.8;}
+      .dg-hero .nv{display:inline-block;margin-left:auto;align-self:center;background:rgba(255,255,255,.18);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:700;}
+      .dg-hero .s{font-size:13px;opacity:.88;margin-top:6px;}
+      .dg-hero .bar{height:8px;border-radius:8px;background:rgba(255,255,255,.22);margin-top:12px;overflow:hidden;}
+      .dg-hero .bar i{display:block;height:100%;background:#fff;border-radius:8px;}
+      .dg-hero .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;}
+      .dg-hero .row3 div{background:rgba(255,255,255,.15);border-radius:12px;padding:8px 10px;min-width:0;}
+      .dg-hero .row3 span{display:block;font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .dg-hero .row3 b{display:block;font-size:13.5px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .dg-sec{display:flex;align-items:center;gap:8px;margin:18px 2px 10px;font-size:13px;font-weight:700;}
+      .dg-sec .r{margin-left:auto;color:var(--mut);font-weight:600;}
+      .dg-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+      @media (min-width:761px){ .dg-grid{grid-template-columns:repeat(3,1fr);} }
+      .dg-p{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow);min-width:0;}
+      .dg-p .l{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;}
+      .dg-p .l i{width:8px;height:8px;border-radius:50%;flex:none;}
+      .dg-p .v{font-size:20px;font-weight:700;margin-top:6px;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .dg-p .b{height:6px;border-radius:6px;background:var(--s2);margin-top:9px;overflow:hidden;}
+      .dg-p .b i{display:block;height:100%;border-radius:6px;}
+      .dg-p .s{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.35;min-height:32px;}
+      .dg-p.ok .l i,.dg-p.ok .b i{background:var(--up);}
+      .dg-p.at .l i,.dg-p.at .b i{background:var(--warn);}
+      .dg-p.cr .l i,.dg-p.cr .b i{background:var(--dn);}
+      .dg-p.nd .l i{background:var(--mut);}
+      .dg-p.nd .v{color:var(--mut);font-size:16px;}
+      .dg-list{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow);}
+      .dg-row{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:56px;}
+      .dg-row + .dg-row{border-top:1px solid var(--line);}
+      .dg-row .tx{flex:1;min-width:0;}
+      .dg-row .tx b{display:block;font-size:14.5px;font-weight:600;}
+      .dg-row .tx small{display:block;font-size:12.5px;color:var(--mut);margin-top:1px;line-height:1.35;}
+      .dg-row .vl{font-weight:700;white-space:nowrap;}
+      .dg-row .vl.vpos{color:var(--up);} .dg-row .vl.vneg{color:var(--dn);}
+      .dg-row.soma{background:var(--s2);}
+      .dg-row .dot{width:10px;height:10px;border-radius:50%;flex:none;}
+      .dg-row .dot.alerta{background:var(--dn);} .dg-row .dot.info{background:var(--accent);} .dg-row .dot.ok{background:var(--up);}
+      @media (max-width:760px){ .dnw{margin-left:auto !important;margin-right:auto !important;} }
+      .dg-fonte{font-size:12px;color:var(--mut);text-align:center;margin:14px 4px 0;line-height:1.5;}
     </style>
   </head>
   <body>
     <header>
       <div class="w">
+        <div class="marca">
+          <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5.5 10v7.5M10 10v7.5M14 10v7.5M18.5 10v7.5M3 20.5h18"/></svg></div>
+          <div><h1>Patrimônio</h1><p>Investimentos, metas e diagnóstico</p></div>
+        </div>
         <div class="top">
           <div>
-            <div class="lb">Patrimônio consolidado, sem FGTS</div>
+            <div class="lb">Patrimônio sem FGTS</div>
             <div class="tot num m" id="tot"></div>
           </div>
           <div class="acts">
@@ -1464,6 +1592,13 @@
     </header>
     <main><div class="w" id="v"></div></main>
 
+    <dialog id="dCf">
+      <div class="ic" id="cfIc"></div>
+      <h3 id="cfT"></h3>
+      <p id="cfX"></p>
+      <div class="bt2"><button id="cfN">Cancelar</button><button class="dng" id="cfS">Excluir</button></div>
+    </dialog>
+    <div id="aviso" popover="manual"></div>
     <dialog id="dLan"></dialog>
     <dialog id="dDet"></dialog>
     <dialog id="dMt"></dialog>
@@ -1495,7 +1630,7 @@
       </div>
     </dialog>
 
-    <script type="module" src="cloud-sync.js?v=8"></script>
+    <script type="module" src="cloud-sync.js?v=9"></script>
     <script>
       /*
        * ÍNDICE DO CÓDIGO (procure pelo título: "/* ---------- Título")
@@ -1544,6 +1679,36 @@
           /[&<>"]/g,
           (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
         );
+      /* ---------- Avisos e confirmações próprios (no lugar de alert/confirm do navegador) ---------- */
+      let avisoTm = 0;
+      function avisar(m) {
+        const a = document.getElementById("aviso");
+        if (!a) return;
+        a.textContent = String(m);
+        try { if (a.showPopover) { if (a.matches(":popover-open")) a.hidePopover(); a.showPopover(); } else a.style.display = "block"; } catch (e) {}
+        clearTimeout(avisoTm);
+        avisoTm = setTimeout(() => { try { a.hidePopover ? a.hidePopover() : (a.style.display = "none"); } catch (e) {} }, 3800);
+      }
+      function confirmar(t, x, ok, perigo = true) {
+        return new Promise((res) => {
+          const d = document.getElementById("dCf");
+          document.getElementById("cfT").textContent = t;
+          document.getElementById("cfX").textContent = x || "";
+          const s2 = document.getElementById("cfS");
+          s2.textContent = ok || "Excluir";
+          s2.className = perigo ? "dng" : "p";
+          const icn = document.getElementById("cfIc");
+          icn.className = "ic" + (perigo ? "" : " neutro");
+          icn.innerHTML = perigo
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>';
+          const fim = (v) => { s2.onclick = null; document.getElementById("cfN").onclick = null; d.onclose = null; if (d.open) d.close(); res(v); };
+          s2.onclick = () => fim(true);
+          document.getElementById("cfN").onclick = () => fim(false);
+          d.onclose = () => res(false);
+          d.showModal();
+        });
+      }
       /* ---------- Campos numéricos (formatação ao digitar) ---------- */
       // Campos com o atributo data-m mostram o número no padrão brasileiro enquanto você
       // digita: 1500000 vira 1.500.000 e a vírgula separa os centavos (um ponto digitado
@@ -1956,6 +2121,7 @@
         const mob = MOB();
         const tabs = [
           ["resumo", "Resumo", "home"],
+          ["diag", "Diagnóstico", "home"],
           ...(mob ? [] : [["assist", "Assistente"]]),
           ...S.categories.map((c) => [c.id, c.label, tabIc(c)]),
         ];
@@ -1965,12 +2131,12 @@
         $("tabs").innerHTML = tabs
           .map((t) =>
             mob
-              ? `<button class="${t[0] === TAB ? "on" : ""}" onclick="goS('${t[0]}')" title="${esc(t[1])}" aria-label="${esc(t[1])}">${ic(t[2])}</button>`
+              ? `<button class="${t[0] === TAB ? "on" : ""}" onclick="goS('${t[0]}')">${esc(t[1])}${t[0] === "diag" && NA ? `<span class="bdg">${NA}</span>` : ""}</button>`
               : `<button class="${t[0] === TAB ? "on" : ""}" onclick="go('${t[0]}')">${esc(t[1])}${t[0] === "assist" && NA ? `<span class="bdg">${NA}</span>` : ""}</button>`,
           )
           .join("");
         $("v").innerHTML =
-          TAB === "resumo" ? vResumo() : TAB === "assist" ? vAssist() : vGuia(cat(TAB));
+          TAB === "resumo" ? vResumo() : TAB === "diag" ? vDiag() : TAB === "assist" ? vAssist() : vGuia(cat(TAB));
         if (TAB === "assist") holoStart();
         const pgs = $("v").querySelector(".pgs");
         if (pgs) {
@@ -2266,11 +2432,11 @@
           `<div class="bar ${cl || ""}"><i style="width:${mx ? Math.min(100, (v / mx) * 100) : 0}%"></i></div>`;
         const kpi = (l, v, sb, oc, ex) =>
           `<div class="kpi" onclick="${oc}"><div class="lb">${l}</div><div class="kv">${v}</div>${ex || ""}<div class="mut" style="font-size:12.5px">${sb}</div></div>`;
-        const kp = `<div class="kp">${kpi("Resultado das posições", `<span class="m ${pp >= 0 ? "up" : "dnc"}">${pp >= 0 ? "+" : ""}${R(pp)}</span>`, pi ? P((pp / pi) * 100) + " sobre o investido" : "Sem posições", "AS.tab='diag';go('assist')")}
+        const kp = `<div class="kp">${kpi("Resultado", `<span class="m ${pp >= 0 ? "up" : "dnc"}">${pp >= 0 ? "+" : ""}${R(pp)}</span>`, pi ? P((pp / pi) * 100) + " sobre o investido" : "Sem posições", "AS.tab='diag';go('assist')")}
  ${kpi("Meta do ano", `<span class="m">${P(s.metaAnual ? (a.t / s.metaAnual) * 100 : 0)}</span>`, a.t >= s.metaAnual ? "Meta atingida" : "Faltam " + R(s.metaAnual - a.t), "openMetas()", bar(a.t, s.metaAnual))}
- ${kpi("Reserva de emergência", `<span class="m">${R(rs.at)}</span>`, cm > 0 ? N(rs.at / cm, 1) + " meses de despesas" : rs.meta ? "Meta de " + R(rs.meta) : "Defina a meta", "openMetas()", bar(rs.at, rs.meta))}
+ ${kpi("Reserva", `<span class="m">${R(rs.at)}</span>`, cm > 0 ? N(rs.at / cm, 1) + " meses de despesas" : rs.meta ? "Meta de " + R(rs.meta) : "Defina a meta", "openMetas()", bar(rs.at, rs.meta))}
  ${MOB() ? "" : kpi("Diagnóstico", na ? na + (na > 1 ? " alertas" : " alerta") : "Em ordem", ins.length + " análise(s) da carteira", "AS.tab='diag';go('assist')")}
- ${kpi("Disponível de imediato", `<span class="m">${R(dp)}</span>`, trav() > 0 ? R(trav()) + " com condição de resgate, fora deste valor" : "Nenhum ativo com condição de resgate", MOB() ? "" : "AS.tab='caixa';go('assist')")}</div>`;
+ ${kpi("Liquidez imediata", `<span class="m">${R(dp)}</span>`, trav() > 0 ? R(trav()) + " com condição de resgate, fora deste valor" : "Nenhum ativo com condição de resgate", MOB() ? "" : "AS.tab='caixa';go('assist')")}</div>`;
         const left = g
           ? `<div class="chips" style="margin:0 0 16px"><button class="chip ${gr ? "on" : ""}" onclick="F.by='guia';render()">Por guia</button><button class="chip ${gr ? "" : "on"}" onclick="F.by='inst';render()">Por instituição</button></div>
  <div class="sum">${donut(sg, bt, DC.l, DC.v)}<div class="lg">${sg.map((x, i) => `<button class="lgr ${sel === x.id ? "sel" : ""}" onclick="fl(${i})" onmouseenter="hv(${i})" onmouseleave="hv(-1)"><i class="dot" style="background:${x.c}"></i><span class="n">${esc(x.n)}</span><span class="num m">${R(x.v)}</span><span class="mut num" style="width:48px;text-align:right">${P((x.v / bt) * 100)}</span></button>`).join("")}${fg > 0 ? `<button class="lgr mut" onclick="go('fgts')"><i class="dot" style="border:1px solid var(--mut)"></i><span class="n">FGTS (fora do total)</span><span class="num m">${R(fg)}</span><span style="width:48px"></span></button>` : ""}</div></div>
@@ -2291,7 +2457,7 @@
  }`
           : `<div class="emp">Nenhum valor registrado ainda.<br><br><button class="p" onclick="openLan()">Fazer o primeiro lançamento</button></div>`;
         const gridL = `<div class="card"><h4>Onde está o seu dinheiro</h4>${left}</div>`;
-        const gridR = `<div style="display:grid;gap:14px;align-content:start"><div class="card"><h4>Atenção</h4>${(ins.some((x) => x.lv === "alerta") ? ins.filter((x) => x.lv === "alerta").slice(0, 3) : [{ lv: "ok", t: "Nada urgente no momento" }]).map((x) => `<div class="ins ${x.lv} ${x.crit ? "crit" : ""}" style="cursor:pointer;padding:10px 4px" onclick="${MOB() ? "" : "AS.tab='diag';go('assist')"}"><i class="dot"></i><div class="n"><b>${esc(x.t)}</b></div></div>`).join("")}</div>
+        const gridR = `<div style="display:grid;gap:14px;align-content:start"><div class="card"><h4>Atenção</h4>${(ins.some((x) => x.lv === "alerta") ? ins.filter((x) => x.lv === "alerta").slice(0, 3) : [{ lv: "ok", t: "Nada urgente no momento" }]).map((x) => `<div class="ins ${x.lv} ${x.crit ? "crit" : ""}" style="cursor:pointer;padding:10px 4px" onclick="${MOB() ? "go('diag')" : "AS.tab='diag';go('assist')"}"><i class="dot"></i><div class="n"><b>${esc(x.t)}</b></div></div>`).join("")}</div>
  <div class="card"><h4>Taxas de mercado</h4><div class="three"><div><div class="lb">CDI</div><b class="sr">${N(tx.cdi)}%</b></div><div><div class="lb">Selic meta</div><b class="sr">${tx.selic ? N(tx.selic) + "%" : "-"}</b></div><div><div class="lb">Dólar</div><b class="sr">${tx.usd ? "R$ " + N(tx.usd) : "-"}</b></div></div>
  <div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${tx.em ? "Banco Central, " + tx.em : "Sem atualização"}${tx.ipca ? " · IPCA 12m " + N(tx.ipca) + "%" : ""}</span><button class="ib" id="bt" onclick="atualizar()" title="Atualizar taxas e cotações" aria-label="Atualizar taxas e cotações">${ic("refresh")}</button></div></div></div>`;
         if (MOB())
@@ -2341,6 +2507,114 @@
         );
       }
 
+      /* ---------- Diagnóstico da vida financeira ---------- */
+      // Junta o que você ganha (Contas e Holerite), gasta (Contas), deve (Contas), tem a receber (A Receber)
+      // e investe (esta carteira) numa nota de 0 a 100 com os pilares e o que fazer agora.
+      let HOL = null, holErro = "";
+      function holLocal() {
+        try { return JSON.parse(localStorage.getItem("holerite_resumo_v1") || "null"); } catch (e) { return null; }
+      }
+      function holAtual() {
+        const l = holLocal(), n = HOL;
+        const r = !l ? n : !n ? l : (+(n.atualizadoEm || 0) >= +(l.atualizadoEm || 0) ? n : l);
+        return r && r.mes === hoje().slice(0, 7) ? r : null;
+      }
+      function temaAtual() { try { return localStorage.getItem("app_tema") || "auto"; } catch (e) { return "auto"; } }
+      function escolherTema(t) {
+        try { if (t === "auto") localStorage.removeItem("app_tema"); else localStorage.setItem("app_tema", t); } catch (e) {}
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+        else document.documentElement.removeAttribute("data-theme");
+        document.querySelectorAll(".temaS button").forEach((b) => b.classList.toggle("p", b.getAttribute("onclick").includes("'" + t + "'")));
+      }
+      function diagDados() {
+        const s = S.settings, gs = gStats(), cm = custo(), rs = reserva(), a = aportes(), g = grand(),
+          fi = fiadoCalc(), cur = hoje().slice(0, 7), hm = (s.gHist || {})[cur] || null, hol = holAtual(),
+          holTot = hol ? (+hol.adiantamento || 0) + (+hol.liquido || 0) + (hol.extras || []).reduce((x, e) => x + (+e.valor || 0), 0) : 0;
+        const renda = gs && gs.renda > 0 ? gs.renda : holTot;
+        const P = [];
+        // 1. Sobra do mês
+        if (gs && gs.renda > 0) {
+          const tx = gs.sobra / gs.renda;
+          P.push({ k: "Sobra do mês", w: 25, sc: tx >= 0.2 ? 100 : tx >= 0.1 ? 75 : tx >= 0 ? 45 : 15,
+            v: P_(tx * 100) + " da renda", s: R(gs.sobra) + " por mês, média de " + gs.n + (gs.n > 1 ? " meses" : " mês") });
+        } else P.push({ k: "Sobra do mês", nd: 1, v: "Sem dados", s: "Lance renda e contas no app Contas" });
+        // 2. Dívidas
+        const dv = s.gDiv || [], parc = dv.reduce((x, d) => x + (+d.parc || 0), 0), sald = dv.reduce((x, d) => x + (+d.saldo || 0), 0);
+        if (!dv.length) P.push({ k: "Dívidas", w: 20, sc: 100, v: "Sem dívidas", s: "Nenhum empréstimo ou financiamento no Contas" });
+        else if (renda > 0) {
+          const c = parc / renda;
+          P.push({ k: "Dívidas", w: 20, sc: c <= 0.1 ? 100 : c <= 0.2 ? 75 : c <= 0.3 ? 45 : 15,
+            v: P_(c * 100) + " da renda", s: R(parc) + "/mês em parcelas · saldo " + R(sald) });
+        } else P.push({ k: "Dívidas", nd: 1, v: R(sald), s: "Saldo devedor; falta a renda para comparar" });
+        // 3. Reserva de emergência
+        const mm = s.mesesReserva || 6;
+        if (cm > 0) {
+          const me = rs.at / cm;
+          P.push({ k: "Reserva", w: 20, sc: me >= mm ? 100 : me >= mm / 2 ? 60 : me >= 1 ? 35 : 10,
+            v: N(me, 1) + (Math.round(me * 10) === 10 ? " mês" : " meses"), s: "Meta de " + mm + " meses (" + R(cm * mm) + ")" });
+        } else P.push({ k: "Reserva", nd: 1, v: R(rs.at), s: "Informe o custo de vida em Ajustes" });
+        // 4. Investimentos no ano
+        if (s.metaAnual > 0) {
+          const esp = (new Date().getMonth() + 1) / 12, r = a.t / (s.metaAnual * esp);
+          P.push({ k: "Investimentos", w: 15, sc: r >= 1 ? 100 : r >= 0.75 ? 75 : r >= 0.5 ? 45 : 20,
+            v: P_((a.t / s.metaAnual) * 100) + " da meta", s: R(a.t) + " de " + R(s.metaAnual) + " no ano" });
+        } else P.push({ k: "Investimentos", nd: 1, v: R(a.t), s: "Defina a meta do ano em Ajustes" });
+        // 5. Independência: quanto do custo de vida o patrimônio cobre
+        if (cm > 0 && g > 0) {
+          const me = g / cm;
+          P.push({ k: "Independência", w: 10, sc: me >= 300 ? 100 : me >= 120 ? 80 : me >= 60 ? 60 : me >= 24 ? 40 : 20,
+            v: me >= 24 ? N(me / 12, 1) + " anos" : N(me, 0) + (Math.round(me) === 1 ? " mês" : " meses"), s: "De custo de vida cobertos pelo patrimônio" });
+        } else P.push({ k: "Independência", nd: 1, v: R(g), s: "Precisa do custo de vida para calcular" });
+        // 6. A receber
+        if (fi && (fi.aReceber > 0 || fi.recorr > 0 || fi.atrD > 0)) {
+          const base = fi.aReceber + fi.recorr, q = base > 0 ? fi.atrD / base : 0;
+          P.push({ k: "A receber", w: 10, sc: fi.atrD <= 0 ? 100 : q < 0.1 ? 70 : 40,
+            v: fi.atrD > 0 ? R(fi.atrD) + " atrasado" : R(fi.aReceber),
+            s: fi.atrD > 0 ? fi.atrN + (fi.atrN > 1 ? " cobranças" : " cobrança") + " em atraso" : "Em aberto, tudo em dia" });
+        } else P.push({ k: "A receber", nd: 1, v: "Nada em aberto", s: fi ? "Sem cobranças no A Receber" : "Entre na mesma conta no A Receber" });
+        const val = P.filter((p) => !p.nd), pw = val.reduce((x, p) => x + p.w, 0);
+        const nota = pw ? Math.round(val.reduce((x, p) => x + p.sc * p.w, 0) / pw) : null;
+        return { P, nota, gs, hm, hol, holTot, fi, renda, cm };
+      }
+      const P_ = (v) => N(v, Math.abs(v) < 10 ? 1 : 0) + "%";
+      const R0 = (v) => "R$ " + N(Math.round(v), 0);
+      function vDiag() {
+        const d = diagDados(), ins = insights(), nv = d.nota == null ? "Sem dados" : d.nota >= 75 ? "Saudável" : d.nota >= 50 ? "Atenção" : "Crítico";
+        const cl = (p) => (p.nd ? "nd" : p.sc >= 75 ? "ok" : p.sc >= 45 ? "at" : "cr");
+        const pil = d.P.map((p) => `<div class="dg-p ${cl(p)}"><div class="l"><i></i>${esc(p.k)}</div><div class="v m">${esc(p.v)}</div>${p.nd ? "" : `<div class="b"><i style="width:${p.sc}%"></i></div>`}<div class="s">${esc(p.s)}</div></div>`).join("");
+        // fluxo do mês
+        const L = [];
+        let ent = 0, sai = 0;
+        if (d.hm && d.hm.r > 0) { L.push(["Renda lançada no Contas", d.hm.r, "vpos"]); ent += d.hm.r; }
+        else if (d.hol) { L.push(["Previsto pelo Holerite", d.holTot, "vpos"]); ent += d.holTot; }
+        if (d.hol && d.hm && d.hm.r > 0 && Math.abs(d.holTot - d.hm.r) > 1) L.push(["Holerite prevê (salário e eventos)", d.holTot, ""]);
+        if (d.fi && d.fi.rec + d.fi.pend > 0) { L.push(["Cobranças do mês (A Receber)", d.fi.rec + d.fi.pend, "vpos"]); ent += d.fi.rec + d.fi.pend; }
+        if (d.hm && d.hm.t > 0) { L.push(["Contas do mês", -d.hm.t, "vneg"]); sai += d.hm.t; }
+        const fluxo = L.length
+          ? L.map((x) => `<div class="dg-row"><div class="tx"><b>${esc(x[0])}</b></div><div class="vl ${x[2]} m">${x[1] < 0 ? "− " + R(-x[1]) : R(x[1])}</div></div>`).join("") +
+            `<div class="dg-row soma"><div class="tx"><b>Sobra prevista</b></div><div class="vl ${ent - sai >= 0 ? "vpos" : "vneg"} m">${ent - sai < 0 ? "− " : ""}${R(Math.abs(ent - sai))}</div></div>`
+          : `<div class="dg-row"><div class="tx"><small>Sem lançamentos deste mês no Contas ainda.</small></div></div>`;
+        const ord = { alerta: 0, info: 1, ok: 2 };
+        const acoes = [...ins].sort((x, y) => (ord[x.lv] ?? 1) - (ord[y.lv] ?? 1)).slice(0, 6);
+        const lista = acoes.length
+          ? acoes.map((x) => `<div class="dg-row"><i class="dot ${x.lv === "alerta" ? "alerta" : x.lv === "ok" ? "ok" : "info"}"></i><div class="tx"><b>${esc(x.t)}</b>${x.d ? `<small>${esc(String(x.d).replace(/<[^>]+>/g, ""))}</small>` : ""}</div></div>`).join("")
+          : `<div class="dg-row"><i class="dot ok"></i><div class="tx"><b>Nada urgente no momento</b></div></div>`;
+        const fontes = [
+          d.gs ? "Contas (" + d.gs.n + (d.gs.n > 1 ? " meses" : " mês") + ")" : gStatus && gStatus.erro ? "Contas: " + gStatus.erro : "Contas: sem dados",
+          d.fi ? "A Receber" : fiadoErro ? "A Receber: " + fiadoErro : "A Receber: sem dados",
+          d.hol ? "Holerite (" + new Date(d.hol.atualizadoEm || Date.now()).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ")" : holErro ? "Holerite: " + holErro : "Holerite: calcule o mês no app",
+          "Patrimônio",
+        ];
+        return `<div class="dg-hero"><div class="k">Saúde financeira</div>
+          <div class="sc"><b>${d.nota == null ? "—" : d.nota}</b><span>/100</span><span class="nv">${nv}</span></div>
+          <div class="s">Ganhos, gastos, dívidas, reserva, investimentos e o que você tem a receber</div>
+          <div class="bar"><i style="width:${d.nota || 0}%"></i></div>
+          <div class="row3"><div><span>Renda/mês</span><b class="m">${d.renda ? R0(d.renda) : "—"}</b></div><div><span>Gastos/mês</span><b class="m">${d.gs ? R0(d.gs.total) : "—"}</b></div><div><span>Custo de vida</span><b class="m">${d.cm ? R0(d.cm) : "—"}</b></div></div></div>
+          <div class="dg-sec">Pilares</div><div class="dg-grid">${pil}</div>
+          <div class="dg-sec">Fluxo de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</div><div class="dg-list">${fluxo}</div>
+          <div class="dg-sec">O que fazer agora<span class="r">${ins.filter((x) => x.lv === "alerta").length} alerta(s)</span></div><div class="dg-list">${lista}</div>
+          <p class="dg-fonte">Fontes: ${esc(fontes.join(" · "))}</p>`;
+      }
       /* ---------- Assistente ---------- */
       const OPS = [
         { k: "tes", n: "Tesouro Selic", p: 99, l: "Diária", o: "Garantia do Tesouro Nacional" },
@@ -3712,6 +3986,7 @@
  ${g ? `<label class="ck" style="margin-bottom:12px"><input type="checkbox" class="tg" id="mAu" ${s.custoAuto ? "checked" : ""}>Usar a média do app de contas (${R(g.custo)})</label>` : ""}<button onclick="setV('mE',Math.round(($('mAu')&&$('mAu').checked?${g ? g.custo : 0}:num($('mC').value))*num($('mM').value)))">Meta = custo x meses</button>
  ${sec("Caixa e cotações")}${f("aL", "Valor que costuma ficar disponível (R$)", s.livre)}<label>Chaves da API de cotações (separadas por vírgula)<input id="aT" value="${esc((s.brapiTokens || []).join(","))}"></label>
  ${MOB() ? `${sec("Conta e sincronização")}<div class="note" style="margin:0 0 8px">${esc($("ctS").textContent || "")}</div><div class="ac" style="justify-content:flex-start"><button onclick="$('dCt').showModal()">Conta: entrar ou sair</button></div>` : ""}
+ ${sec("Tema")}<div class="ac temaS" style="justify-content:flex-start">${["auto", "light", "dark"].map((t) => `<button class="${temaAtual() === t ? "p" : ""}" onclick="escolherTema('${t}')">${{ auto: "Automático", light: "Claro", dark: "Escuro" }[t]}</button>`).join("")}</div>
  ${sec("Backup")}<div class="ac" style="justify-content:flex-start"><button onclick="exp()">Exportar backup</button><button onclick="$('aF').click()">Importar backup</button>${localStorage.getItem("carteira_bak") ? '<button onclick="restaurar()">Restaurar versão anterior</button>' : ""}<input type="file" id="aF" accept=".json" hidden onchange="imp(this)"></div>
  <div class="ac" style="position:sticky;bottom:-22px;background:var(--card);padding:12px 0 0;margin-top:14px"><button class="p" onclick="saveMetas()">Salvar</button></div>`;
         $("dMt").showModal();
@@ -4162,13 +4437,13 @@
           sd = numN($("dS").value),
           tx = numN($("dT").value),
           pc = numN($("dP").value);
-        if (!n || !(sd > 0)) return alert("Informe o nome e o saldo devedor.");
+        if (!n || !(sd > 0)) return avisar("Informe o nome e o saldo devedor.");
         const a = (S.settings.dManual = S.settings.dManual || []);
         a.push({ id: uid(), n, saldo: sd, taxa: tx >= 0 ? tx : null, parc: pc > 0 ? pc : 0 });
         save();
       }
-      function delDiv(id) {
-        if (!confirm("Excluir esta dívida?")) return;
+      async function delDiv(id) {
+        if (!(await confirmar("Excluir esta dívida?"))) return;
         S.settings.dManual = (S.settings.dManual || []).filter((x) => x.id !== id);
         save();
       }
@@ -4754,10 +5029,10 @@
             mo = $("lM").value;
           let q = rf ? 1 : numN($("lQ").value),
             p = rf ? v : numN($("lP").value);
-          if (!t || !(q > 0) || !(p > 0)) return alert("Preencha todos os campos.");
+          if (!t || !(q > 0) || !(p > 0)) return avisar("Preencha todos os campos.");
           let pos = d.positions.find((x) => x.ticker.toLowerCase() === t.toLowerCase());
           if (!pos) {
-            if (out) return alert("Ativo não encontrado para venda.");
+            if (out) return avisar("Ativo não encontrado para venda.");
             pos = {
               id: uid(),
               ticker: rf ? t : t.toUpperCase(),
@@ -4769,13 +5044,13 @@
             if (mo === "USD") pos.moeda = "USD";
             d.positions.push(pos);
           } else if ((pos.moeda || "BRL") !== mo)
-            return alert(
+            return avisar(
               "Este ativo está registrado em " + (pos.moeda === "USD" ? "US$" : "R$") + ".",
             );
           if (inst) pos.inst = inst;
           if ($("lR") && $("lR").checked) pos.reservaTipo = "emergencia";
           const prev = pos.qtd * pos.precoAtual;
-          if (out && q > pos.qtd + 1e-9) return alert("Quantidade maior que a posição.");
+          if (out && q > pos.qtd + 1e-9) return avisar("Quantidade maior que a posição.");
           d.history.push({
             id: uid(),
             positionId: pos.id,
@@ -4789,11 +5064,11 @@
           add = q * p * fxp(pos);
           if (!rf && mo !== "USD" && /^(acoes|fiis)$/.test(c.id)) q2 = pos;
         } else {
-          if (!(v > 0)) return alert("Informe o valor.");
+          if (!(v > 0)) return avisar("Informe o valor.");
           let id = $("lI").value;
           if (id === "__n") {
             const n = $("lT").value.trim();
-            if (!n) return alert("Informe o nome da conta.");
+            if (!n) return avisar("Informe o nome da conta.");
             id = uid();
             const pc = numN($("lPc").value);
             d.items.push({
@@ -4915,14 +5190,14 @@
           g = (i) => numN($(i).value),
           t = $("eT").value.trim(),
           inst = $("eS").value.trim();
-        if (!t) return alert("Informe o nome.");
+        if (!t) return avisar("Informe o nome.");
         if (isM(c)) {
           const p = d.positions.find((x) => x.id === id);
           let q, m, a;
           if (rf) {
             const I = g("eI"),
               A = g("eA");
-            if (!(I >= 0) || !(A >= 0)) return alert("Valores inválidos.");
+            if (!(I >= 0) || !(A >= 0)) return avisar("Valores inválidos.");
             q = I > 0 || A > 0 ? 1 : 0;
             m = I;
             a = A;
@@ -4930,7 +5205,7 @@
             q = g("eQ");
             m = g("eM");
             a = g("eA");
-            if (!(q >= 0) || !(m >= 0) || !(a >= 0)) return alert("Valores inválidos.");
+            if (!(q >= 0) || !(m >= 0) || !(a >= 0)) return avisar("Valores inválidos.");
           }
           if (Math.abs(q - p.qtd) > 1e-9 || Math.abs(m - p.precoMedio) > 1e-6) {
             d.history = d.history.filter((h) => h.positionId !== id);
@@ -4954,7 +5229,7 @@
         } else {
           const v = g("eA"),
             pc = g("eP");
-          if (!(v >= 0) || !(pc >= 0)) return alert("Valor inválido.");
+          if (!(v >= 0) || !(pc >= 0)) return avisar("Valor inválido.");
           const i = d.items.find((x) => x.id === id);
           i.nome = t;
           i.inst = inst;
@@ -5125,7 +5400,7 @@
                   : "o app de contas ainda não enviou dados para a nuvem",
               };
               if (!silent)
-                alert(
+                avisar(
                   f.erro
                     ? "Não consegui ler o app de contas: " + gErro(f.erro) + "."
                     : "Não encontrei os dados do app de contas. Abra o app de contas na mesma conta (ele envia os dados para a nuvem ao salvar) ou importe o backup dele.",
@@ -5138,7 +5413,7 @@
                 em: Date.now(),
                 erro: "o app de contas ainda não tem meses com despesas lançadas",
               };
-              if (!silent) alert("O app de contas ainda não tem meses com despesas lançadas.");
+              if (!silent) avisar("O app de contas ainda não tem meses com despesas lançadas.");
               return false;
             }
             gStatus = { ok: 1, em: Date.now(), origem: f.origem };
@@ -5162,10 +5437,10 @@
             let d = JSON.parse(r.result);
             if (d.gestaoFinanceira) d = d.gestaoFinanceira;
             if (!d.gastos) throw 0;
-            if (!resumir(d)) return alert("Nenhum mês com despesas encontrado.");
+            if (!resumir(d)) return avisar("Nenhum mês com despesas encontrado.");
             save();
           } catch (e) {
-            alert("Arquivo inválido. Use o backup exportado pelo app de contas.");
+            avisar("Arquivo inválido. Use o backup exportado pelo app de contas.");
           }
         };
         r.readAsText(f);
@@ -5405,8 +5680,8 @@
         $("dDet").close();
         save();
       }
-      function del(cid, id) {
-        if (!confirm("Excluir este item e o histórico dele?")) return;
+      async function del(cid, id) {
+        if (!(await confirmar("Excluir este item?", "O histórico dele também sai."))) return;
         const d = S.data[cid];
         if (isM(cat(cid))) {
           d.positions = d.positions.filter((x) => x.id !== id);
@@ -5420,12 +5695,12 @@
       }
 
       /* ---------- Backup (exportar, importar, restaurar) ---------- */
-      function restaurar() {
+      async function restaurar() {
         try {
           const b = JSON.parse(localStorage.getItem("carteira_bak"));
           if (
             !b ||
-            !confirm("Voltar para a versão que existia antes da última atualização vinda da nuvem?")
+            !(await confirmar("Restaurar versão anterior?", "Volta para os dados de antes da última atualização vinda da nuvem.", "Restaurar", false))
           )
             return;
           S = ens(b);
@@ -5443,16 +5718,16 @@
         const f = el.files[0];
         if (!f) return;
         const r = new FileReader();
-        r.onload = () => {
+        r.onload = async () => {
           try {
             const d = JSON.parse(r.result);
             if (!d.categories) throw 0;
-            if (!confirm("Substituir os dados atuais pelo backup?")) return;
+            if (!(await confirmar("Importar backup?", "Os dados atuais serão substituídos pelos do arquivo.", "Importar", false))) return;
             S = ens(d);
             $("dMt").close();
             save();
           } catch (e) {
-            alert("Arquivo de backup inválido.");
+            avisar("Arquivo de backup inválido.");
           }
         };
         r.readAsText(f);
@@ -5557,7 +5832,7 @@
           }
         }
         await save(true);
-        if (!ok) alert("Não foi possível consultar o Banco Central agora.");
+        if (!ok) avisar("Não foi possível consultar o Banco Central agora.");
       }
       /* ---------- Conta ---------- */
       async function auth(a) {
@@ -5765,6 +6040,13 @@
                 (e) => {
                   fiadoErro = e && e.code === "permission-denied" ? "sem permissão para ler o Fiado (ajustar a regra de fiado_usuarios no Firestore)" : "não consegui ouvir o Fiado";
                 },
+              );
+            // Holerite: só lê o resumo do mês (salário, adiantamento e eventos) para o diagnóstico.
+            if (CloudSync.ouvirHolerite)
+              CloudSync.ouvirHolerite(
+                u.uid,
+                (r) => { HOL = r; holErro = ""; if (TAB === "diag") render(); },
+                (e) => { holErro = e && e.code === "permission-denied" ? "sem permissão (ajustar a regra de cardholerite_usuarios no Firestore)" : "não consegui ler"; },
               );
             // Acompanha o app de contas ao vivo: quando ele salvar, o Dashboards atualiza sozinho.
             if (CloudSync.ouvirGastos)
