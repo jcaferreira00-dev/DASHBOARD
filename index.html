@@ -6302,7 +6302,7 @@
             }
           }
         }
-        if (p.settings) for (const k of ["renda", "aliq", "pgblAporte"]) if (p.settings[k] != null) S.settings[k] = +p.settings[k];
+        if (p.settings) for (const k of ["renda", "aliq", "pgblAporte", "investidoAno"]) if (p.settings[k] != null) S.settings[k] = +p.settings[k];
         if (p.fgts) {
           const d = (S.data.fgts = S.data.fgts || { items: [], moves: [] });
           let it = d.items.find((i) => (p.fgts.id && i.id === p.fgts.id) || (i.nome || "").toLowerCase() === p.fgts.nome.toLowerCase());
