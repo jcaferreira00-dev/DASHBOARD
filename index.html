@@ -5752,7 +5752,7 @@
             pk = fy + "-" + String(fm === 1 ? 12 : fm - 1).padStart(2, "0"),
             pf = (st.gastos[fm === 1 ? fy - 1 + "-12" : pk] || {}).fechamento,
             ini = f && f.saldoIni != null ? +f.saldoIni : pf && pf.saldoFim != null ? +pf.saldoFim : null;
-          if (f && f.saldoFim != null && ini != null) {
+          if (f && f.saldoFim != null && ini != null && !f.ignorar) {
             h[k].nr = Math.round((h[k].r - t - (+f.investido || 0) - (+f.saldoFim - ini)) * 100) / 100;
             h[k].inv = +f.investido || 0;
           }
