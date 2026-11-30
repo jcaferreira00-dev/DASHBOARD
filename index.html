@@ -6078,10 +6078,12 @@
           res.push(`${g.label}: ${g.posicoes.length} ativo(s)${novos.length ? " · " + novos.length + " novo(s)" : ""}${sai.length ? " · sai(em) " + sai.map((x) => x.ticker).join(", ") : ""}`);
           return { g, c, sai };
         });
+        for (const g of p.saldos || []) res.push(`${g.label}: ` + g.itens.map((i) => i.nome + " " + R(i.saldoAtual)).join(", "));
         if (p.fgts) res.push("FGTS: " + p.fgts.nome + " " + R(p.fgts.saldoAtual));
         if (p.bens && p.bens.length) res.push("Bens: " + p.bens.map((b) => b.nome).join(", "));
         if (p.proventos) res.push("Proventos da B3 (últimos 12 meses)");
         if (p.cen) fz.push("premissas dos Cenários");
+        if (p.settings) fz.push("renda anual e PGBL do ano");
         const ok = await confirmar("Importar dados do Patrimônio?", res.join("\n") + (fz.length ? "\nE " + fz.join(", ") + "." : "") + "\nO resto (metas, chaves de cotação, outras categorias) continua como está.", "Importar", false);
         if (!ok) return;
         for (const { g, c: c0, sai } of grupos) {
@@ -6110,8 +6112,28 @@
             if (x.preco) pos.precoAtual = x.preco;
             if (x.inst) pos.inst = x.inst;
             if (x.alugadas) pos.alugadas = x.alugadas; else delete pos.alugadas;
+            if (x.reserva) pos.reservaTipo = "emergencia";
           }
         }
+        // contas de saldo (previdência): saldo atual + um aporte com o valor aplicado
+        for (const g of p.saldos || []) {
+          const c = cat(g.cat);
+          if (!c) continue;
+          const d = (S.data[c.id] = S.data[c.id] || { items: [], moves: [] });
+          d.items = d.items || []; d.moves = d.moves || [];
+          for (const x of g.itens) {
+            let it = d.items.find((i) => (i.nome || "").toLowerCase() === x.nome.toLowerCase());
+            if (!it) { it = { id: uid(), nome: x.nome, subtitulo: "", saldoAtual: 0, inst: "", pct: 100 }; d.items.push(it); }
+            it.saldoAtual = +x.saldoAtual || 0;
+            if (x.inst) it.inst = x.inst;
+            if (x.subtitulo) it.subtitulo = x.subtitulo;
+            if (x.aplicado != null) {
+              d.moves = d.moves.filter((m) => m.itemId !== it.id);
+              d.moves.push({ id: uid(), itemId: it.id, tipo: "entrada", valor: +x.aplicado, data: x.desde || hoje });
+            }
+          }
+        }
+        if (p.settings) for (const k of ["renda", "aliq", "pgblAporte"]) if (p.settings[k] != null) S.settings[k] = +p.settings[k];
         if (p.fgts) {
           const d = (S.data.fgts = S.data.fgts || { items: [], moves: [] });
           let it = d.items.find((i) => (i.nome || "").toLowerCase() === p.fgts.nome.toLowerCase());
