@@ -1493,7 +1493,7 @@
       #dCf .ic.neutro{background:var(--s2);color:var(--ink);}
       #dCf .ic svg{width:26px;height:26px;}
       #dCf h3{margin:0;font-size:18px;}
-      #dCf p{color:var(--mut);font-size:14px;margin:6px 8px 18px;}
+      #dCf p{color:var(--mut);font-size:14px;margin:6px 8px 18px;white-space:pre-line;}
       #dCf .bt2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
       #dCf .bt2 button{height:50px;border-radius:14px;font-weight:700;font-size:15px;}
       #dCf .bt2 .dng{background:var(--dn);border-color:var(--dn);color:#fff;}
@@ -2839,6 +2839,27 @@
         const rw = (t, v, cls, sm) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
         return `<div class="dg-sec">Patrimônio líquido</div><div class="dg-list">${rw("Investimentos", R(inv), "", "Total da carteira")}${fg ? rw("FGTS", R(fg), "", "Preso, só sai nas hipóteses da lei") : ""}${bens.map((b) => rw(esc(b.nome), R(+b.valor), "", b.fonte ? esc(b.fonte) : "Bem")).join("")}${ar ? rw("A receber", R(ar), "", "Empréstimos e valores em aberto (A Receber)") : ""}${divs.filter((d) => d.saldo > 0).map((d) => rw(esc(d.n), "− " + R(d.saldo), "vneg", "Para quitar hoje (app de contas)")).join("")}${cart ? rw("Cartões (faturas)", "− " + R(cart), "vneg") : ""}<div class="dg-row soma"><div class="tx"><b>Patrimônio líquido</b><small>Tudo o que você tem menos tudo o que deve</small></div><div class="vl ${liq >= 0 ? "vpos" : "vneg"} m">${liq < 0 ? "− " : ""}${R(Math.abs(liq))}</div></div></div>`;
       }
+      /* proventos lidos do extrato da B3 (pacote): renda passiva dos últimos 12 meses */
+      function rendaPassivaHtml(d) {
+        const pv = S.settings.proventos;
+        if (!pv || !pv.mes) return "";
+        const ks = Object.keys(pv.mes).sort(), ult = ks.slice(-12), tot = ult.reduce((a, k) => a + (+pv.mes[k] || 0), 0), med = tot / Math.max(1, ult.length);
+        const ant = ks.slice(-24, -12), totA = ant.reduce((a, k) => a + (+pv.mes[k] || 0), 0);
+        const inv = grand(), yoc = inv > 0 ? (tot / inv) * 100 : 0, cv = d && d.cm ? (med / d.cm) * 100 : 0;
+        // 3 linhas de resumo + 9 maiores pagadores = 12 linhas, mesma altura da lista dos 12 meses ao lado
+        const top = Object.entries(pv.ativo12m || {}).sort((a, b) => b[1] - a[1]).slice(0, 9);
+        const rw = (t, v, sm, cls) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
+        const fm = (k) => new Date(k + "-02T12:00").toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(". de ", "/").replace(" de ", "/");
+        const mx = ult.reduce((a, k) => Math.max(a, +pv.mes[k] || 0), 0);
+        return `<div class="dg-sec">Renda passiva (proventos)<span class="r">${esc(pv.fonte || "B3")}${pv.ate ? " até " + dtb(pv.ate) : ""}</span></div><div class="dg-2"><div class="dg-list">` +
+          rw("Últimos 12 meses", R(tot), totA ? `${tot >= totA ? "+" : "−"}${N(Math.abs((tot / totA - 1) * 100), 0)}% sobre os 12 meses anteriores (${R(totA)})` : "", "vpos") +
+          rw("Média por mês", R(med), cv ? `Cobre ${N(cv, 0)}% do custo de vida` : "Total dos 12 meses ÷ 12") +
+          (inv > 0 ? rw("Rendimento sobre a carteira", N(yoc, 1) + "% ao ano", "Proventos de 12 meses ÷ valor atual dos investimentos") : "") +
+          top.map(([k, v]) => rw(esc(k), R(v), `${N(tot > 0 ? (v / tot) * 100 : 0, 0)}% dos proventos de 12 meses`)).join("") +
+          `</div><div class="dg-list">` +
+          ult.map((k) => `<div class="dg-row"><div class="tx"><b>${fm(k)}</b><div class="bar g" style="margin-top:6px"><i style="width:${mx ? ((+pv.mes[k] || 0) / mx) * 100 : 0}%"></i></div></div><div class="vl m" style="min-width:104px;text-align:right">${R(+pv.mes[k] || 0)}</div></div>`).join("") +
+          `</div></div>`;
+      }
       function vDiag() {
         const d = diagDados(), ins = insights(), nv = d.nota == null ? "Sem dados" : d.nota >= 75 ? "Saudável" : d.nota >= 50 ? "Atenção" : "Crítico";
         const cl = (p) => (p.nd ? "nd" : p.sc >= 75 ? "ok" : p.sc >= 45 ? "at" : "cr");
@@ -2876,6 +2897,7 @@
           <div class="bar"><i style="width:${d.nota || 0}%"></i></div>
           <div class="row3"><div><span>Renda/mês</span><b class="m">${d.renda ? R0(d.renda) : "—"}</b></div><div><span>Gastos/mês</span><b class="m">${d.gs ? R0(d.gs.total) : "—"}</b></div><div><span>Custo de vida</span><b class="m">${d.cm ? R0(d.cm) : "—"}</b></div></div></div>
           ${patrLiqHtml()}
+          ${rendaPassivaHtml(d)}
           <div class="dg-sec">Pilares</div><div class="dg-grid">${pil}</div>
           <div class="dg-2"><div><div class="dg-sec">Fluxo de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</div><div class="dg-list">${fluxo}</div></div>
           <div><div class="dg-sec">O que fazer agora<span class="r">${ins.filter((x) => x.lv === "alerta").length} alerta(s)</span></div><div class="dg-list">${lista}</div></div></div>
@@ -5419,7 +5441,8 @@
               : "") +
             (rf
               ? ""
-              : `<div class="st"><span>Quantidade · preço médio · preço atual</span><span class="num m">${N(p.qtd, 4)} · ${cu(p.precoMedio)} · ${cu(p.precoAtual)}</span></div>`) +
+              : `<div class="st"><span>Quantidade · preço médio · preço atual</span><span class="num m">${N(p.qtd, 4)} · ${cu(p.precoMedio)} · ${cu(p.precoAtual)}</span></div>` +
+                (p.alugadas ? `<div class="st"><span>Alugadas (BTC) · continuam suas</span><span class="num m">${N(p.alugadas, 0)}</span></div>` : "")) +
             (us
               ? `<div class="st"><span>Cotação do dólar usada</span><span class="num">R$ ${N(FX())}</span></div>`
               : "");
@@ -6028,6 +6051,7 @@
         r.onload = async () => {
           try {
             const d = JSON.parse(r.result);
+            if (d.tipo === "pacote-patrimonio") return aplicarPacotePat(d);
             if (!d.categories) throw 0;
             if (!(await confirmar("Importar backup?", "Os dados atuais serão substituídos pelos do arquivo.", "Importar", false))) return;
             S = ens(d);
@@ -6040,6 +6064,77 @@
         r.readAsText(f);
       }
 
+      /* ---------- Pacote de dados (30/11/2026): atualiza só o que vier no arquivo ----------
+         tipo "pacote-patrimonio": carteira (ações, FIIs, renda fixa), FGTS, bens, premissas dos Cenários e proventos.
+         Não mexe no resto (chaves de cotação, metas, outras categorias, dólar). */
+      async function aplicarPacotePat(p) {
+        const B3 = /^[A-Z]{4}\d{1,2}[A-Z]?$/, hoje = iso(), res = [], fz = [];
+        const grupos = (p.carteira || []).map((g) => {
+          let c = cat(g.cat) || (g.cat === "rf" ? S.categories.find((x) => isM(x) && isRF(x)) : null);
+          const d = c ? S.data[c.id] || { positions: [], history: [] } : { positions: [] };
+          const nomes = new Set(g.posicoes.map((x) => x.ticker.toLowerCase()));
+          const sai = g.substituir ? (d.positions || []).filter((x) => (x.moeda || "BRL") === "BRL" && !nomes.has(x.ticker.toLowerCase()) && (g.cat === "rf" ? /^tesouro/i.test(x.ticker) : B3.test(x.ticker))) : [];
+          const novos = g.posicoes.filter((x) => !(d.positions || []).some((y) => y.ticker.toLowerCase() === x.ticker.toLowerCase()));
+          res.push(`${g.label}: ${g.posicoes.length} ativo(s)${novos.length ? " · " + novos.length + " novo(s)" : ""}${sai.length ? " · sai(em) " + sai.map((x) => x.ticker).join(", ") : ""}`);
+          return { g, c, sai };
+        });
+        if (p.fgts) res.push("FGTS: " + p.fgts.nome + " " + R(p.fgts.saldoAtual));
+        if (p.bens && p.bens.length) res.push("Bens: " + p.bens.map((b) => b.nome).join(", "));
+        if (p.proventos) res.push("Proventos da B3 (últimos 12 meses)");
+        if (p.cen) fz.push("premissas dos Cenários");
+        const ok = await confirmar("Importar dados do Patrimônio?", res.join("\n") + (fz.length ? "\nE " + fz.join(", ") + "." : "") + "\nO resto (metas, chaves de cotação, outras categorias) continua como está.", "Importar", false);
+        if (!ok) return;
+        for (const { g, c: c0, sai } of grupos) {
+          let c = c0;
+          if (!c) {
+            c = { id: g.cat, label: g.label, color: g.cor || "#8E8CF0", type: "market", unit: g.unit || "título", rf: g.cat === "rf" ? true : undefined };
+            S.categories.push(c);
+          }
+          const d = (S.data[c.id] = S.data[c.id] || { positions: [], history: [] });
+          d.positions = d.positions || [];
+          d.history = d.history || [];
+          const fora = new Set(sai.map((x) => x.id));
+          d.positions = d.positions.filter((x) => !fora.has(x.id));
+          d.history = d.history.filter((h) => !fora.has(h.positionId));
+          for (const x of g.posicoes) {
+            let pos = d.positions.find((y) => y.ticker.toLowerCase() === x.ticker.toLowerCase());
+            if (!pos) {
+              pos = { id: uid(), ticker: x.ticker, qtd: 0, precoMedio: 0, precoAtual: x.preco || x.pm, atualizadoEm: null };
+              d.positions.push(pos);
+            }
+            // o histórico do ativo vira um lançamento com a posição conferida na B3
+            d.history = d.history.filter((h) => h.positionId !== pos.id);
+            d.history.push({ id: uid(), positionId: pos.id, tipo: "compra", qtd: x.qtd, preco: x.pm, data: x.data || hoje });
+            pos.qtd = x.qtd;
+            pos.precoMedio = x.pm;
+            if (x.preco) pos.precoAtual = x.preco;
+            if (x.inst) pos.inst = x.inst;
+            if (x.alugadas) pos.alugadas = x.alugadas; else delete pos.alugadas;
+          }
+        }
+        if (p.fgts) {
+          const d = (S.data.fgts = S.data.fgts || { items: [], moves: [] });
+          let it = d.items.find((i) => (i.nome || "").toLowerCase() === p.fgts.nome.toLowerCase());
+          if (!it) { it = { id: uid(), nome: p.fgts.nome, subtitulo: "", saldoAtual: 0, inst: p.fgts.inst || "", pct: 100 }; d.items.push(it); }
+          it.saldoAtual = +p.fgts.saldoAtual || 0;
+          if (p.fgts.totalResc != null) it.totalResc = +p.fgts.totalResc;
+          if (p.fgts.subtitulo) it.subtitulo = p.fgts.subtitulo;
+        }
+        if (p.bens) {
+          const l = (S.settings.bens = S.settings.bens || []);
+          for (const b of p.bens) {
+            const i = l.findIndex((x) => x.id === b.id || (x.nome || "").toLowerCase() === (b.nome || "").toLowerCase());
+            const v = { id: b.id, nome: b.nome, valor: +b.valor || 0, fonte: b.fonte || "" };
+            if (i >= 0) l[i] = v; else l.push(v);
+          }
+        }
+        if (p.cen) S.settings.cen = Object.assign({}, S.settings.cen || {}, p.cen);
+        if (p.proventos) S.settings.proventos = p.proventos;
+        $("dMt").close();
+        await save();
+        avisar("Dados importados. Atualizando cotações…");
+        atualizar();
+      }
       /* ---------- Web: taxas e cotações ---------- */
       async function bcb(s) {
         const r = await fetch(

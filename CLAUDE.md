@@ -11,7 +11,7 @@
 - Se a leitura do app de contas der "sem permissão", é regra do Firestore: a regra de `gastosmensais_usuarios/{uid}` precisa permitir leitura para o mesmo usuário logado.
 
 ## Publicação
-- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v30) quando mudar o código.
+- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v31) quando mudar o código.
 - Ao pedir mudança, incluir só o que foi pedido: não substituir nem esconder cálculos e informações que já existiam.
 - Visual: tudo com o mesmo alinhamento e blocos simétricos. Em dúvida, mostrar prévia antes de publicar.
 
@@ -23,3 +23,6 @@
 - Aba Cenários (30/11/2026, `vCen`): (1) casa — continuar pagando x quitar com FGTS na liberação (2 em 2 anos) x quitar agora com dinheiro próprio, simulação mês a mês até o fim do financiamento (dívida `casa` lida do Contas em `gDiv`, FGTS desta carteira, CDI das taxas, TR e saque-aniversário nas premissas) + checklist pós-quitação (termo de quitação, averbação do cancelamento da alienação fiduciária); (2) saída do emprego — sem justa causa, acordo 484-A, pedido e justa causa, com aviso proporcional, projeção do aviso no 13º/férias, multa sobre o valor para fins rescisórios e seguro-desemprego (teto 2026 R$ 2.518,65). Premissas em `S.settings.cen`. Juros das dívidas do Contas vêm em % ao ano (convertidos para % ao mês em `lerContas`); saldo das dívidas = valor de quitação.
 - Onde fica cada dado (30/11/2026): dívidas e parcelas no Contas (o Patrimônio só lê, saldo = valor de quitação); investimentos, FGTS (saldo e valor para fins rescisórios no item do FGTS) e bens (`S.settings.bens`, editados em Ajustes, só no patrimônio líquido do Diagnóstico) no Patrimônio; salário/remuneração do mês no Holerite (resumo traz `salarioBase`, `bruto`, `fgts`). Nos Cenários, Holerite e FGTS têm prioridade; `S.settings.cen` só cobre o que faltar.
 - A Receber (aluguel, empréstimos, mensais): a fonte é o app A Receber. O Contas lança na renda pelo card "Do A Receber" (origem `areceber-<id>`); no Diagnóstico, o que já está na renda do Contas não soma de novo (`gHist[mes].ra`). Empréstimos e avulsos em aberto entram como ativo no patrimônio líquido.
+- Pacote de dados (30/11/2026, `aplicarPacotePat`): o Importar aceita `tipo: "pacote-patrimonio"` e atualiza só o que vem no arquivo — carteira por categoria (`acoes`, `fiis`, `rf`; com `substituir` remove só ativos BRL com código da B3/Tesouro que não vieram), item do FGTS (por nome), bens (por id/nome), `cen` (mescla) e `proventos`. Não apaga metas, chaves da brapi, outras categorias nem ativos em dólar. Depois chama `atualizar()` para buscar cotações.
+- Ações alugadas (BTC): `p.alugadas` só informa quantas estão emprestadas; continuam na quantidade do ativo.
+- Renda passiva no Diagnóstico (`rendaPassivaHtml`): lê `S.settings.proventos` ({fonte, ate, mes:{AAAA-MM: valor}, ativo12m}) vindo do extrato da B3. Duas listas de 12 linhas lado a lado (resumo + 9 maiores pagadores | 12 meses).
