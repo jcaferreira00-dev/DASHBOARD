@@ -2889,6 +2889,95 @@
         const rw = (t, v, cls, sm) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
         return `<div class="dg-sec">Patrimônio líquido</div><div class="dg-list">${rw("Investimentos", R(inv), "", "Total da carteira")}${fg ? rw("FGTS", R(fg), "", "Preso, só sai nas hipóteses da lei") : ""}${bens.map((b) => rw(esc(b.nome), R(+b.valor), "", b.fonte ? esc(b.fonte) : "Bem")).join("")}${ar ? rw("A receber", R(ar), "", "Empréstimos e valores em aberto (A Receber)") : ""}${divs.filter((d) => d.saldo > 0).map((d) => rw(esc(d.n), "− " + R(d.saldo), "vneg", "Para quitar hoje (app de contas)")).join("")}${cart ? rw("Cartões (faturas)", "− " + R(cart), "vneg") : ""}<div class="dg-row soma"><div class="tx"><b>Patrimônio líquido</b><small>Tudo o que você tem menos tudo o que deve</small></div><div class="vl ${liq >= 0 ? "vpos" : "vneg"} m">${liq < 0 ? "− " : ""}${R(Math.abs(liq))}</div></div></div>`;
       }
+      /* ---------- Rentabilidade real (30/11/2026): TIR com as datas de cada aporte, venda e provento x CDI ----------
+         Fluxos históricos em S.settings.rentab ({ate, rv:{a,p}, td:{a,p}}: mapas data → valor; a = compras(−)/vendas(+), p = proventos)
+         vêm do extrato da B3. Depois de "ate", entram sozinhos os lançamentos do app (compras, vendas, aportes e resgates).
+         CDI mês a mês do Banco Central (série 4391), guardado em S.settings.cdiM; sem internet, usa a média anual. */
+      const CDI_ANO = { 2019: 5.96, 2020: 2.76, 2021: 4.42, 2022: 12.37, 2023: 13.04, 2024: 10.87, 2025: 14.31 };
+      let cdiBusca = false;
+      async function cdiMensal() {
+        const c = S.settings.cdiM;
+        if (cdiBusca || (c && c.em && Date.now() - c.em < 5 * 864e5)) return;
+        cdiBusca = true;
+        try {
+          const j = await (await fetch("https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/01/2019")).json();
+          const m = {};
+          j.forEach((x) => { const [, mo, y] = x.data.split("/"); m[y + "-" + mo] = parseFloat(x.valor); });
+          if (Object.keys(m).length > 12) { S.settings.cdiM = { m, em: Date.now() }; save(true); if (AS.tab === "diag") render(); }
+        } catch (e) {}
+        cdiBusca = false;
+      }
+      function cdiFator(ini, fim) {
+        const m = (S.settings.cdiM || {}).m || {}, e = new Date(fim + "T12:00");
+        let f = 1, d = new Date(ini + "T12:00");
+        while (d < e) {
+          const y = d.getFullYear(), mo = d.getMonth(), ini0 = new Date(y, mo, 1, 12), fimMes = new Date(y, mo + 1, 1, 12), ate = fimMes < e ? fimMes : e;
+          const k = y + "-" + String(mo + 1).padStart(2, "0");
+          // mês ainda sem dado do BC: usa o CDI atual (ou a média do ano)
+          let pm = m[k];
+          if (pm == null) pm = (Math.pow(1 + (CDI_ANO[y] != null ? CDI_ANO[y] : +S.settings.taxas.cdi || 13) / 100, 1 / 12) - 1) * 100;
+          f *= Math.pow(1 + pm / 100, (ate - d) / (fimMes - ini0));
+          d = ate;
+        }
+        return f;
+      }
+      function tirAno(cf) {
+        if (cf.length < 2) return null;
+        const t0 = new Date(cf[0][0] + "T12:00"),
+          npv = (r) => cf.reduce((a, [d, v]) => a + v / Math.pow(1 + r, (new Date(d + "T12:00") - t0) / (365 * 864e5)), 0);
+        let lo = -0.95, hi = 3;
+        if (npv(lo) * npv(hi) > 0) return null;
+        for (let i = 0; i < 200; i++) { const md = (lo + hi) / 2; if (npv(md) > 0) lo = md; else hi = md; }
+        return (lo + hi) / 2;
+      }
+      function rentabGrupo(g) {
+        const rt = S.settings.rentab;
+        if (!rt || !rt[g]) return null;
+        const fl = {}, add = (d, v) => (fl[d] = (fl[d] || 0) + v);
+        Object.entries(rt[g].a || {}).forEach(([d, v]) => add(d, +v));
+        let prov = 0;
+        Object.entries(rt[g].p || {}).forEach(([d, v]) => { add(d, +v); prov += +v; });
+        const cats = S.categories.filter((c) => c.id !== "fgts" && (g === "rv" ? c.id === "acoes" || c.id === "fiis" : isRF(c)));
+        let vf = 0, novos = 0;
+        cats.forEach((c) => {
+          const d = S.data[c.id] || {};
+          (d.history || []).forEach((h) => {
+            if (h.aj || !(h.data > rt.ate)) return;
+            const p = (d.positions || []).find((x) => x.id === h.positionId);
+            if (!p || p.moeda === "USD" || p.lotes) return;
+            add(h.data, h.qtd * h.preco * (h.tipo === "compra" ? -1 : 1)); novos++;
+          });
+          (d.moves || []).forEach((m) => { if (m.aj || !(m.data > rt.ate)) return; add(m.data, m.tipo === "entrada" ? -m.valor : +m.valor); novos++; });
+          if (isM(c)) (d.positions || []).forEach((p) => { if (p.moeda !== "USD" && !p.lotes) vf += (+p.qtd || 0) * (+p.precoAtual || 0); });
+          else vf += tot(c);
+        });
+        const hj = iso(), ds = Object.keys(fl).sort();
+        if (!ds.length || !(vf > 0)) return null;
+        const cf = ds.map((d) => [d, fl[d]]), liq = -cf.reduce((a, x) => a + x[1], 0);
+        const vc = cf.reduce((a, [d, v]) => a - v * cdiFator(d, hj), 0);
+        return { ini: ds[0], vf, prov, liq, ganho: vf - liq, tir: tirAno([...cf, [hj, vf]]), tirCdi: tirAno([...cf, [hj, vc]]), vc, dif: vf - vc, novos };
+      }
+      function rentabHtml() {
+        const rt = S.settings.rentab;
+        if (!rt) return "";
+        const G = [["rv", "Ações e FIIs"], ["td", "Tesouro e renda fixa"]].map(([k, n]) => [n, rentabGrupo(k)]).filter((x) => x[1]);
+        if (!G.length) return "";
+        if (!S.settings.cdiM || Date.now() - (S.settings.cdiM.em || 0) > 5 * 864e5) cdiMensal();
+        const rw = (t, v, sm, cls) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
+        const pc = (x) => (x == null ? "—" : N(x * 100, 1) + "% ao ano");
+        const mA = (d) => d.slice(5, 7) + "/" + d.slice(0, 4);
+        const col = ([n, r]) => `<div><div class="dg-sec" style="margin-top:0">${n}<span class="r">desde ${mA(r.ini)}</span></div><div class="dg-list">` +
+          rw("Sua rentabilidade", pc(r.tir), "Cada compra, venda e provento na data em que aconteceu", r.tir != null && r.tirCdi != null ? (r.tir >= r.tirCdi ? "vpos" : "vneg") : "") +
+          rw("CDI nas mesmas datas", pc(r.tirCdi), "O mesmo dinheiro, nas mesmas datas, rendendo 100% do CDI") +
+          rw("Ganho total", (r.ganho < 0 ? "− " : "") + R(Math.abs(r.ganho)), "Valor de hoje + o que já saiu − o que você colocou", r.ganho >= 0 ? "vpos" : "vneg") +
+          rw("Proventos recebidos", R(r.prov), "Dividendos, JCP, rendimentos e juros") +
+          rw("Valor hoje", R(r.vf), "Pelas cotações e saldos do app") +
+          rw("Comparado ao CDI", (r.dif < 0 ? "− " : "+ ") + R(Math.abs(r.dif)), r.dif < 0 ? "A menos do que teria no CDI hoje" : "A mais do que teria no CDI hoje", r.dif >= 0 ? "vpos" : "vneg") +
+          `</div></div>`;
+        const fonteCdi = S.settings.cdiM ? "CDI mês a mês do Banco Central" : "CDI estimado pela média de cada ano (sem conexão com o Banco Central)";
+        return `<div class="dg-sec">Rentabilidade real<span class="r">${esc(rt.fonte ? "B3 até " + dtb(rt.ate) : "")}</span></div><div class="dg-2">${G.map(col).join("")}</div>` +
+          `<div class="note" style="margin-top:10px">Taxa interna de retorno (TIR) com as datas reais de cada aporte, venda e provento, antes do IR. ${fonteCdi}. Compras, vendas, aportes e resgates que você lançar no app depois de ${dtb(rt.ate)} entram sozinhos; proventos novos entram quando você mandar o extrato da B3.${rt.obs ? " " + esc(rt.obs) : ""}</div>`;
+      }
       /* proventos lidos do extrato da B3 (pacote): renda passiva dos últimos 12 meses */
       function rendaPassivaHtml(d) {
         const pv = S.settings.proventos;
@@ -2952,6 +3041,7 @@
           <div class="row3"><div><span>Renda/mês</span><b class="m">${d.renda ? R0(d.renda) : "—"}</b></div><div><span>Gastos/mês</span><b class="m">${d.gs ? R0(d.gs.total) : "—"}</b></div><div><span>Custo de vida</span><b class="m">${d.cm ? R0(d.cm) : "—"}</b></div></div></div>
           ${patrLiqHtml()}
           ${rendaPassivaHtml(d)}
+          ${rentabHtml()}
           <div class="dg-sec">Pilares</div><div class="dg-grid">${pil}</div>
           <div class="dg-2"><div><div class="dg-sec">Fluxo de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</div><div class="dg-list">${fluxo}</div></div>
           <div><div class="dg-sec">O que fazer agora<span class="r">${ins.filter((x) => x.lv === "alerta").length} alerta(s)</span></div><div class="dg-list">${lista}</div></div></div>
@@ -6151,6 +6241,7 @@
         if (p.fgts) res.push("FGTS: " + p.fgts.nome + " " + R(p.fgts.saldoAtual));
         if (p.bens && p.bens.length) res.push("Bens: " + p.bens.map((b) => b.nome).join(", "));
         if (p.proventos) res.push("Proventos da B3 (últimos 12 meses)");
+        if (p.rentab) res.push("Datas de compras, vendas e proventos (rentabilidade real)");
         if (p.cen) fz.push("premissas dos Cenários");
         if (p.settings) fz.push("renda anual e PGBL do ano");
         const ok = await confirmar("Importar dados do Patrimônio?", res.join("\n") + (fz.length ? "\nE " + fz.join(", ") + "." : "") + "\nO resto (metas, chaves de cotação, outras categorias) continua como está.", "Importar", false);
@@ -6177,7 +6268,7 @@
             const pm = x.pm != null ? +x.pm : +pos.precoMedio || 0;
             if (x.qtd != null && (Math.abs(+x.qtd - (+pos.qtd || 0)) > 1e-9 || Math.abs(pm - (+pos.precoMedio || 0)) > 1e-6)) {
               d.history = d.history.filter((h) => h.positionId !== pos.id);
-              d.history.push({ id: uid(), positionId: pos.id, tipo: "compra", qtd: +x.qtd, preco: pm, data: x.data || hoje });
+              d.history.push({ id: uid(), positionId: pos.id, tipo: "compra", qtd: +x.qtd, preco: pm, data: x.data || hoje, aj: 1 });
               pos.qtd = +x.qtd;
               pos.precoMedio = pm;
             }
@@ -6204,10 +6295,10 @@
             for (const k of ["pct", "disp", "cond", "lib", "vest", "pack"]) if (x[k] !== undefined) { if (x[k] === null || x[k] === "") delete it[k]; else it[k] = x[k]; }
             if (x.aportes) {
               d.moves = d.moves.filter((m) => m.itemId !== it.id);
-              x.aportes.forEach((a) => d.moves.push({ id: uid(), itemId: it.id, tipo: "entrada", valor: +a.valor, data: a.data || hoje }));
+              x.aportes.forEach((a) => d.moves.push({ id: uid(), itemId: it.id, tipo: "entrada", valor: +a.valor, data: a.data || hoje, aj: 1 }));
             } else if (x.aplicado != null) {
               d.moves = d.moves.filter((m) => m.itemId !== it.id);
-              d.moves.push({ id: uid(), itemId: it.id, tipo: "entrada", valor: +x.aplicado, data: x.desde || hoje });
+              d.moves.push({ id: uid(), itemId: it.id, tipo: "entrada", valor: +x.aplicado, data: x.desde || hoje, aj: 1 });
             }
           }
         }
@@ -6230,6 +6321,7 @@
         }
         if (p.cen) S.settings.cen = Object.assign({}, S.settings.cen || {}, p.cen);
         if (p.proventos) S.settings.proventos = p.proventos;
+        if (p.rentab) S.settings.rentab = p.rentab;
         $("dMt").close();
         await save();
         avisar("Dados importados. Atualizando cotações…");
