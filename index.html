@@ -2831,10 +2831,11 @@
         const s = S.settings, inv = grand(), fg = fgtsSaldo(), bens = (s.bens || []).filter((b) => +b.valor > 0),
           tb = bens.reduce((a, b) => a + +b.valor, 0), divs = (s.gDiv || []).concat((s.dManual || []).map((d) => ({ n: d.n, saldo: +d.saldo || 0 }))),
           td = divs.reduce((a, d) => a + (+d.saldo || 0), 0), cart = (s.gCards || []).reduce((a, c) => a + (+c.saldo || 0), 0),
-          liq = inv + fg + tb - td - cart;
-        if (!inv && !fg && !tb && !td && !cart) return "";
+          fic = fiadoCalc(), ar = fic ? fic.aReceber || 0 : 0,
+          liq = inv + fg + tb + ar - td - cart;
+        if (!inv && !fg && !tb && !ar && !td && !cart) return "";
         const rw = (t, v, cls, sm) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
-        return `<div class="dg-sec">Patrimônio líquido</div><div class="dg-list">${rw("Investimentos", R(inv), "", "Total da carteira")}${fg ? rw("FGTS", R(fg), "", "Preso, só sai nas hipóteses da lei") : ""}${bens.map((b) => rw(esc(b.nome), R(+b.valor), "", b.fonte ? esc(b.fonte) : "Bem")).join("")}${divs.filter((d) => d.saldo > 0).map((d) => rw(esc(d.n), "− " + R(d.saldo), "vneg", "Para quitar hoje (app de contas)")).join("")}${cart ? rw("Cartões (faturas)", "− " + R(cart), "vneg") : ""}<div class="dg-row soma"><div class="tx"><b>Patrimônio líquido</b><small>Tudo o que você tem menos tudo o que deve</small></div><div class="vl ${liq >= 0 ? "vpos" : "vneg"} m">${liq < 0 ? "− " : ""}${R(Math.abs(liq))}</div></div></div>`;
+        return `<div class="dg-sec">Patrimônio líquido</div><div class="dg-list">${rw("Investimentos", R(inv), "", "Total da carteira")}${fg ? rw("FGTS", R(fg), "", "Preso, só sai nas hipóteses da lei") : ""}${bens.map((b) => rw(esc(b.nome), R(+b.valor), "", b.fonte ? esc(b.fonte) : "Bem")).join("")}${ar ? rw("A receber", R(ar), "", "Empréstimos e valores em aberto (A Receber)") : ""}${divs.filter((d) => d.saldo > 0).map((d) => rw(esc(d.n), "− " + R(d.saldo), "vneg", "Para quitar hoje (app de contas)")).join("")}${cart ? rw("Cartões (faturas)", "− " + R(cart), "vneg") : ""}<div class="dg-row soma"><div class="tx"><b>Patrimônio líquido</b><small>Tudo o que você tem menos tudo o que deve</small></div><div class="vl ${liq >= 0 ? "vpos" : "vneg"} m">${liq < 0 ? "− " : ""}${R(Math.abs(liq))}</div></div></div>`;
       }
       function vDiag() {
         const d = diagDados(), ins = insights(), nv = d.nota == null ? "Sem dados" : d.nota >= 75 ? "Saudável" : d.nota >= 50 ? "Atenção" : "Crítico";
@@ -2846,7 +2847,11 @@
         if (d.hm && d.hm.r > 0) { L.push(["Renda lançada no Contas", d.hm.r, "vpos"]); ent += d.hm.r; }
         else if (d.hol) { L.push(["Previsto pelo Holerite", d.holTot, "vpos"]); ent += d.holTot; }
         if (d.hol && d.hm && d.hm.r > 0 && Math.abs(d.holTot - d.hm.r) > 1) L.push(["Holerite prevê (salário e eventos)", d.holTot, ""]);
-        if (d.fi && d.fi.rec + d.fi.pend > 0) { L.push(["Cobranças do mês (A Receber)", d.fi.rec + d.fi.pend, "vpos"]); ent += d.fi.rec + d.fi.pend; }
+        if (d.fi && d.fi.rec + d.fi.pend > 0) {
+          // o que já foi lançado na renda do Contas pelo card "Do A Receber" não entra de novo
+          const ja = (d.hm && d.hm.ra) || 0, fi = Math.max(0, d.fi.rec + d.fi.pend - ja);
+          if (fi > 0) { L.push([ja ? "Cobranças do mês (A Receber, fora do Contas)" : "Cobranças do mês (A Receber)", fi, "vpos"]); ent += fi; }
+        }
         if (d.hm && d.hm.t > 0) { L.push(["Contas do mês", -d.hm.t, "vneg"]); sai += d.hm.t; }
         const fluxo = L.length
           ? L.map((x) => `<div class="dg-row"><div class="tx"><b>${esc(x[0])}</b></div><div class="vl ${x[2]} m">${x[1] < 0 ? "− " + R(-x[1]) : R(x[1])}</div></div>`).join("") +
@@ -5660,6 +5665,8 @@
             tp,
             c,
             ri: (m.rendas || []).map((x) => [x.data || "", +x.valor || 0]),
+            // renda lançada a partir do A Receber (para não somar duas vezes no Diagnóstico)
+            ra: (m.rendas || []).filter((x) => /^areceber-/.test(x.origem || "")).reduce((a, x) => a + (+x.valor || 0), 0),
           };
         });
         if (!ks.some((k) => h[k].t > 0)) {
