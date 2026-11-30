@@ -11,7 +11,7 @@
 - Se a leitura do app de contas der "sem permissão", é regra do Firestore: a regra de `gastosmensais_usuarios/{uid}` precisa permitir leitura para o mesmo usuário logado.
 
 ## Publicação
-- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v35) quando mudar o código.
+- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v36) quando mudar o código.
 - Ao pedir mudança, incluir só o que foi pedido: não substituir nem esconder cálculos e informações que já existiam.
 - Visual: tudo com o mesmo alinhamento e blocos simétricos. Em dúvida, mostrar prévia antes de publicar.
 
@@ -29,3 +29,4 @@
 - PACK Klabin (30/11/2026): itens da Previdência com `pack: "sua"` (resgate livre) ou `pack: "empresa"` (com `vest: {inicio, de, ate}`: 0% antes de 5 anos, depois anos/10, 100% em 10 anos; só sai no desligamento). `vestPct` calcula sozinho o % que conta no total; `packInf(D)` leva sua parte + parte adquirida da empresa para cada tipo de saída nos Cenários (linha fora do total das verbas) e a "Melhor estratégia" mostra quanto cada aniversário do plano libera.
 - ILP Klabin (30/11/2026): posição "KLBN11 (ILP)" em Ações, com `cot: "KLBN11"` (código usado na cotação) e `lotes: [{qtd, lib, prog}]`. `lotesInf` conta no total só os lotes já liberados (o resto aparece no subtítulo como "em carência, fora do total"); `ilpInf(D)` mostra nos Cenários o que fica para trás em cada tipo de saída. O pacote da B3 não remove essa posição (o nome não é código da B3).
 - Pacote (30/11/2026, 2ª versão): posições sem `pm` mantêm o preço médio do app; o histórico só é trocado se quantidade ou preço médio mudarem; `inst` só é preenchida se estiver vazia; itens de saldo e FGTS casam primeiro por `id`; `aportes: [{valor, data}]` troca os aportes do item. Assim o pacote leva só as diferenças e não duplica nada.
+- Fechamento do mês (30/11/2026): o Contas guarda em `gastos[mês].fechamento` {saldoIni?, saldoFim, investido, itens?, origem}. `resumir` calcula `gHist[mês].nr` = renda − despesas − investido − (saldoFim − saldoIni, ou saldoFim do mês anterior). `gStats` soma a média de `nr` (meses fechados, só se positiva) ao custo de vida (`custo` = lançado + `sr`; `lancado` separado) e o Diagnóstico mostra a linha no fluxo do mês.

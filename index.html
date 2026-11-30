@@ -2926,6 +2926,10 @@
           if (fi > 0) { L.push([ja ? "Cobranças do mês (A Receber, fora do Contas)" : "Cobranças do mês (A Receber)", fi, "vpos"]); ent += fi; }
         }
         if (d.hm && d.hm.t > 0) { L.push(["Contas do mês", -d.hm.t, "vneg"]); sai += d.hm.t; }
+        // o que costuma sair sem registro (média dos meses fechados no Contas); mês já fechado usa o valor real
+        const gsr = gStats();
+        if (d.hm && d.hm.nr != null) { if (d.hm.nr > 0) { L.push(["Gasto sem registro (mês fechado)", -d.hm.nr, "vneg"]); sai += d.hm.nr; } }
+        else if (gsr && gsr.sr > 0) { L.push(["Gasto sem registro (média de " + gsr.nsr + (gsr.nsr > 1 ? " meses)" : " mês)"), -gsr.sr, "vneg"]); sai += gsr.sr; }
         const fluxo = L.length
           ? L.map((x) => `<div class="dg-row"><div class="tx"><b>${esc(x[0])}</b></div><div class="vl ${x[2]} m">${x[1] < 0 ? "− " + R(-x[1]) : R(x[1])}</div></div>`).join("") +
             `<div class="dg-row soma"><div class="tx"><b>Sobra prevista</b></div><div class="vl ${ent - sai >= 0 ? "vpos" : "vneg"} m">${ent - sai < 0 ? "− " : ""}${R(Math.abs(ent - sai))}</div></div>`
@@ -5743,6 +5747,15 @@
             // renda lançada a partir do A Receber (para não somar duas vezes no Diagnóstico)
             ra: (m.rendas || []).filter((x) => /^areceber-/.test(x.origem || "")).reduce((a, x) => a + (+x.valor || 0), 0),
           };
+          // fechamento do mês (Contas): sobra − investido − variação do saldo do Bradesco = gasto sem registro
+          const f = m.fechamento, [fy, fm] = k.split("-").map(Number),
+            pk = fy + "-" + String(fm === 1 ? 12 : fm - 1).padStart(2, "0"),
+            pf = (st.gastos[fm === 1 ? fy - 1 + "-12" : pk] || {}).fechamento,
+            ini = f && f.saldoIni != null ? +f.saldoIni : pf && pf.saldoFim != null ? +pf.saldoFim : null;
+          if (f && f.saldoFim != null && ini != null) {
+            h[k].nr = Math.round((h[k].r - t - (+f.investido || 0) - (+f.saldoFim - ini)) * 100) / 100;
+            h[k].inv = +f.investido || 0;
+          }
         });
         if (!ks.some((k) => h[k].t > 0)) {
           // sem meses com despesas ainda: guarda pelo menos dívidas e cartões (usados no diagnóstico e nos cenários)
@@ -5844,6 +5857,9 @@
           tt = u.map((k) => h[k].t),
           rr = u.map((k) => h[k].r),
           av = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1),
+          // gasto sem registro: média dos meses fechados no Contas (Pix, dinheiro, fatura adiantada)
+          nrL = ks.filter((k) => h[k].nr != null).slice(-(s.gJan || 6)).map((k) => h[k].nr),
+          sr = nrL.length ? Math.max(0, nrL.reduce((x, y) => x + y, 0) / nrL.length) : 0,
           md = (a) => {
             const b = [...a].sort((x, y) => x - y),
               m = b.length >> 1;
@@ -5856,11 +5872,14 @@
         const hf = Math.floor(u.length / 2);
         return {
           n: u.length,
-          custo: av(vi),
+          custo: av(vi) + sr,
+          lancado: av(vi),
+          sr,
+          nsr: nrL.length,
           mediana: md(vi),
           total: av(tt),
           renda: av(rr),
-          sobra: av(rr) - av(tt),
+          sobra: av(rr) - av(tt) - sr,
           cats,
           trend: u.length >= 4 ? av(vi.slice(-hf)) / (av(vi.slice(0, hf)) || 1) - 1 : 0,
         };
@@ -5891,7 +5910,7 @@
         return (
           `<div class="card"><h4>Gastos por mês</h4>${gBarras()}</div><div class="card" style="margin-top:14px"><h4>Custo de vida pelo app de contas</h4>
  <div class="three"><div><div class="lb">Custo mensal</div><b class="sr m">${R(g.custo)}</b></div><div><div class="lb">Mediana</div><b class="sr m">${R(g.mediana)}</b></div><div><div class="lb">Sobra média</div><b class="sr m ${g.renda > 0 ? (g.sobra >= 0 ? "up" : "dnc") : ""}">${g.renda > 0 ? R(g.sobra) : "-"}</b></div></div>
- <div class="note">Média dos últimos ${g.n} meses${g.n >= 4 ? " · tendência " + (g.trend >= 0 ? "+" : "") + P(g.trend * 100) : ""}. Renda média de ${R(g.renda)} e gastos totais de ${R(g.total)} por mês. Atualizado em ${new Date(s.gAt).toLocaleDateString("pt-BR")}.</div>
+ <div class="note">Média dos últimos ${g.n} meses${g.n >= 4 ? " · tendência " + (g.trend >= 0 ? "+" : "") + P(g.trend * 100) : ""}. Renda média de ${R(g.renda)} e gastos totais de ${R(g.total)} por mês.${g.nsr ? ` Inclui ${R(g.sr)} por mês de gasto sem registro (Pix, dinheiro, fatura adiantada), pela média de ${g.nsr} ${g.nsr > 1 ? "meses fechados" : "mês fechado"} no Contas; lançado: ${R(g.lancado)}.` : " Feche os meses no Contas (saldo do Bradesco no último dia) para incluir o que sai sem registro."} Atualizado em ${new Date(s.gAt).toLocaleDateString("pt-BR")}.</div>
  <div class="fld" style="margin-top:14px"><label>Meses considerados<select onchange="S.settings.gJan=+this.value;save()">${[3, 6, 12].map((n) => `<option value="${n}" ${n === (s.gJan || 6) ? "selected" : ""}>${n} meses</option>`).join("")}</select></label></div>
  <label class="ck" style="margin:0"><input type="checkbox" class="tg" ${s.custoAuto ? "checked" : ""} onchange="S.settings.custoAuto=this.checked;save()">Usar este custo no diagnóstico e na reserva</label>${bt}</div>
  <div class="card" style="margin-top:14px"><h4>O que entra no custo de vida</h4>${GC.map((c, i) => `<label class="ck" style="justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);margin:0"><span style="flex:1;opacity:${ex.includes(c) ? 0.45 : 1}">${esc(c)}</span><span class="num m" style="margin-right:14px;opacity:${ex.includes(c) ? 0.45 : 1}">${R(g.cats[c])}</span><input type="checkbox" class="tg" ${ex.includes(c) ? "" : "checked"} onchange="gTg(${i})"></label>`).join("")}
