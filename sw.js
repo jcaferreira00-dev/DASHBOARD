@@ -1,6 +1,6 @@
 // Suba o número da versão sempre que fizer deploy de mudanças —
 // isso força o navegador a descartar o cache antigo.
-const CACHE = "carteira-v29";
+const CACHE = "carteira-v30";
 
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./portao.js",

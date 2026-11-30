@@ -2665,7 +2665,9 @@
       const cenS = () => {
         const c = Object.assign({}, CEN_DEF, S.settings.cen || {}), h = holAtual(), br = fgtsRescInf();
         c.fonte = {};
-        if (h && +h.bruto > 0) { c.rem = +h.bruto; c.fonte.rem = "Holerite de " + new Date(h.mes + "-02").toLocaleDateString("pt-BR", { month: "long" }); }
+        // remuneração para a rescisão: salário + média de 12 meses (Holerite); senão a informada; senão o bruto do mês
+        if (h && +h.remuneracao > +h.salarioBase) { c.rem = +h.remuneracao; c.fonte.rem = "Holerite (salário + média de 12 meses)"; }
+        else if (!(+c.rem > 0) && h && +h.bruto > 0) { c.rem = +h.bruto; c.fonte.rem = "bruto do Holerite de " + new Date(h.mes + "-02").toLocaleDateString("pt-BR", { month: "long" }); }
         if (h && +h.fgts > 0) { c.depFgts = +h.fgts; c.fonte.dep = "Holerite"; }
         if (br > 0) { c.baseResc = br; c.baseEm = c.baseEmFgts || hoje().slice(0, 7); c.fonte.base = "FGTS desta carteira"; }
         return c;
