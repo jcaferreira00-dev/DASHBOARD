@@ -1606,7 +1606,9 @@
       .conta-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;}
       .conta-linha .sair-sm{flex:none;height:34px;padding:0 14px;border-radius:10px;font-size:13px;font-weight:600;}
       /* celular: ao rolar, o botão de ajustes some e o olho fica menor */
+      #tabsHost:empty{display:none;}
       @media (max-width:760px){
+        #tabsHost nav{margin:0 0 16px;}
         header .acts #cfg{width:calc(44px * (1 - var(--p)));min-width:0;padding:0;margin-left:calc(-4px * var(--p));opacity:calc(1 - var(--p) * 2.5);overflow:hidden;}
         header .acts #eye,header .acts button.p.icn{transform:scale(calc(1 - .22 * var(--p)));}
       }
@@ -1659,7 +1661,7 @@
         <nav id="tabs"></nav>
       </div>
     </header>
-    <main><div class="w" id="v"></div></main>
+    <main><div class="w" id="tabsHost"></div><div class="w" id="v"></div></main>
 
     <dialog id="dCf">
       <div class="ic" id="cfIc"></div>
@@ -2199,6 +2201,9 @@
         if (!tabs.some((t) => t[0] === TAB)) TAB = "resumo";
         MTABS = tabs.map((t) => t[0]);
         $("tabs").classList.toggle("mob", mob);
+        // celular: as guias ficam dentro da área que rola (sobem junto com o conteúdo); no PC voltam para o menu lateral
+        const navEl = $("tabs"), navHost = mob ? $("tabsHost") : document.querySelector("header .w");
+        if (navEl.parentElement !== navHost) navHost.appendChild(navEl);
         $("tabs").innerHTML = tabs
           .map((t) =>
             mob
