@@ -2039,7 +2039,9 @@
           return (d.positions || [])
             .map((p) => {
               const f = fxp(p),
-                u = p.moeda === "USD";
+                u = p.moeda === "USD",
+                lt = p.lotes ? lotesInf(p) : null,
+                q = lt ? lt.lib : p.qtd;
               return {
                 id: p.id,
                 disp: p.disp,
@@ -2048,9 +2050,11 @@
                 nome: p.ticker,
                 inst: p.inst || "",
                 res: p.reservaTipo === "emergencia",
-                at: p.qtd * p.precoAtual * f,
-                inv: p.qtd * p.precoMedio * f,
+                at: q * p.precoAtual * f,
+                inv: q * p.precoMedio * f,
+                car: lt ? lt.car * p.precoAtual * f : 0,
                 sub: [
+                  lt ? lt.txt : "",
                   isRF(c)
                     ? p.reservaTipo
                       ? "Reserva de " +
@@ -2064,7 +2068,7 @@
                   .join(" · "),
               };
             })
-            .filter((x) => x.at > 0 || x.inv > 0);
+            .filter((x) => x.at > 0 || x.inv > 0 || x.car > 0);
         return (d.items || []).map((i) => {
           let inv = 0;
           (d.moves || [])
@@ -2136,6 +2140,22 @@
         if (n >= ate) return "";
         const a = new Date(v.inicio + "T12:00"), prox = new Date(a.getFullYear() + Math.max(n + 1, v.de || 5), a.getMonth(), a.getDate(), 12);
         return " · " + vestPct(v, prox) + "% em " + String(prox.getMonth() + 1).padStart(2, "0") + "/" + prox.getFullYear();
+      }
+      /* Ações com carência por lote (ILP da Klabin): só conta no total o que já foi liberado */
+      function lotesInf(p, D) {
+        const d = D || new Date(), L = (p.lotes || []).slice().sort((a, b) => a.lib.localeCompare(b.lib));
+        let lib = 0, car = 0;
+        const fut = [];
+        L.forEach((l) => { if (new Date(l.lib + "T12:00") <= d) lib += +l.qtd; else { car += +l.qtd; fut.push(l); } });
+        const txt = car > 0 ? N(car, 0) + " em carência (" + R(car * (p.precoAtual || 0)) + ", fora do total) · próxima: " + N(+fut[0].qtd, 0) + " em " + dtb(fut[0].lib) : "";
+        return { lib: Math.max(0, (+p.qtd || 0) - car), car, fut, txt };
+      }
+      function ilpInf(D) {
+        const ps = Object.values(S.data).flatMap((d) => (d && d.positions) || []).filter((p) => p.lotes);
+        if (!ps.length) return null;
+        let car = 0, fut = [];
+        ps.forEach((p) => { const l = lotesInf(p, D); car += l.car * (p.precoAtual || 0); fut = fut.concat(l.fut.map((x) => ({ ...x, v: x.qtd * (p.precoAtual || 0) }))); });
+        return { car, fut };
       }
       /* PACK: sua parte + parte adquirida da empresa numa data (para os Cenários) */
       function packInf(D) {
@@ -2844,10 +2864,10 @@
         if (!re) h += `<div class="dg-list">${row("Informe sua remuneração nas premissas abaixo", "—", "", "Salário mais a média das horas extras e adicionais.")}</div>`;
         else {
           h += `<div class="dg-list">${row("Tempo de casa", re.anos + " anos", "", "Aviso prévio proporcional: " + re.avD + " dias (Lei 12.506/2011)")}${row("Simulado para", re.D.toLocaleDateString("pt-BR"))}${row("FGTS em conta", R(F), "", c.aniv ? "Você está no saque-aniversário: na saída, esse saldo fica preso" : "Saque-rescisão: sacado na demissão sem justa causa")}${row("Base da multa (valor para fins rescisórios)", R(re.base), "", "Multa de 40% ≈ " + R(re.base * 0.4))}</div>`;
-          const pk = packInf(re.D);
+          const pk = packInf(re.D), il = ilpInf(re.D);
           re.L.forEach((x, idx) => {
             const r = x.r;
-            h += `<div class="dg-list" style="margin-top:12px;${idx === 0 ? "border-color:var(--up);" : ""}"><div class="dg-row soma"><div class="tx"><b>${esc(x.n)}</b></div><div class="vl m">${R(r.total)}</div></div>${r.V.map((v) => row(esc(v[0]), R(v[1]))).join("")}${r.multa ? row("Multa do FGTS (" + (x.k === "sem" ? "40%" : "20%") + ")", R(r.multa), "vpos", "Livre para sacar") : ""}${r.seg ? row("Seguro-desemprego", R(r.seg), "vpos", "5 parcelas de " + R(r.seg / 5) + " (teto de 2026)") : ""}${row("FGTS que fica na conta", R(F), "", x.k === "sem" || x.k === "acordo" ? (c.aniv ? "Preso por causa do saque-aniversário (só a multa é liberada)" : x.k === "acordo" ? "Saque de 80% do saldo" : "Liberado para saque") : "Não é liberado nesse tipo de saída")}${pk ? row("Previdência da Klabin (PACK)", R(pk.sua + pk.adq), "vpos", "Sua parte " + R(pk.sua) + " + " + pk.pc + "% da parte da empresa (" + R(pk.adq) + " de " + R(pk.emp) + "). Resgate ou portabilidade; fora do total acima" + (x.k === "justa" ? ". Na justa causa, confira no regulamento se a parte da empresa é paga" : "")) : ""}</div>`;
+            h += `<div class="dg-list" style="margin-top:12px;${idx === 0 ? "border-color:var(--up);" : ""}"><div class="dg-row soma"><div class="tx"><b>${esc(x.n)}</b></div><div class="vl m">${R(r.total)}</div></div>${r.V.map((v) => row(esc(v[0]), R(v[1]))).join("")}${r.multa ? row("Multa do FGTS (" + (x.k === "sem" ? "40%" : "20%") + ")", R(r.multa), "vpos", "Livre para sacar") : ""}${r.seg ? row("Seguro-desemprego", R(r.seg), "vpos", "5 parcelas de " + R(r.seg / 5) + " (teto de 2026)") : ""}${row("FGTS que fica na conta", R(F), "", x.k === "sem" || x.k === "acordo" ? (c.aniv ? "Preso por causa do saque-aniversário (só a multa é liberada)" : x.k === "acordo" ? "Saque de 80% do saldo" : "Liberado para saque") : "Não é liberado nesse tipo de saída")}${pk ? row("Previdência da Klabin (PACK)", R(pk.sua + pk.adq), "vpos", "Sua parte " + R(pk.sua) + " + " + pk.pc + "% da parte da empresa (" + R(pk.adq) + " de " + R(pk.emp) + "). Resgate ou portabilidade; fora do total acima" + (x.k === "justa" ? ". Na justa causa, confira no regulamento se a parte da empresa é paga" : "")) : ""}${il && il.car > 0 ? row("Ações da Klabin em carência (ILP)", "− " + R(il.car), "vneg", il.fut.map((l) => N(+l.qtd, 0) + " em " + dtb(l.lib)).join(" · ") + ". Ficam para trás se a saída for antes dessas datas" + (x.k === "sem" || x.k === "acordo" ? "; confira no regulamento se a demissão sem justa causa antecipa a liberação" : "")) : ""}</div>`;
           });
           h += `<div class="note" style="margin-top:10px">Valores brutos e estimados. Saldo de salário e 13º têm INSS e IR (≈ ${R(re.L[0].r.trib * 0.3)} de desconto na demissão sem justa causa); aviso indenizado, férias indenizadas + 1/3 e multa do FGTS são isentos de IR. PLR proporcional depende do acordo coletivo. Seguro-desemprego só na demissão sem justa causa. No pedido de demissão, o aviso de 30 dias é seu: cumpra ou tem o desconto.</div>`;
           const s = re.L[0].r, a = re.L[1].r, p = re.L[2].r;
@@ -6143,6 +6163,7 @@
             if (x.inst) pos.inst = x.inst;
             if (x.alugadas) pos.alugadas = x.alugadas; else delete pos.alugadas;
             if (x.reserva) pos.reservaTipo = "emergencia";
+            for (const k of ["lotes", "cond", "lib", "disp", "cot"]) if (x[k] !== undefined) { if (x[k] === null || x[k] === "") delete pos[k]; else pos[k] = x[k]; }
           }
         }
         // contas de saldo (previdência): saldo atual + um aporte com o valor aplicado
@@ -6262,7 +6283,7 @@
       }
       async function cotar(p) {
         if (p.moeda === "USD") return;
-        const v = await quote(p.ticker);
+        const v = await quote(p.cot || p.ticker);
         if (v) {
           p.precoAtual = v;
           p.atualizadoEm = new Date().toISOString();
@@ -6280,7 +6301,7 @@
           if (!cat(id)) continue;
           for (const p of S.data[id].positions || []) {
             if (p.moeda === "USD") continue;
-            const v = await quote(p.ticker);
+            const v = await quote(p.cot || p.ticker);   // p.cot: código para cotação quando o nome é outro (ex.: "KLBN11 (ILP)")
             if (v) {
               p.precoAtual = v;
               p.atualizadoEm = new Date().toISOString();
