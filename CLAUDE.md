@@ -11,7 +11,7 @@
 - Se a leitura do app de contas der "sem permissão", é regra do Firestore: a regra de `gastosmensais_usuarios/{uid}` precisa permitir leitura para o mesmo usuário logado.
 
 ## Publicação
-- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v26) quando mudar o código.
+- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v27) quando mudar o código.
 - Ao pedir mudança, incluir só o que foi pedido: não substituir nem esconder cálculos e informações que já existiam.
 - Visual: tudo com o mesmo alinhamento e blocos simétricos. Em dúvida, mostrar prévia antes de publicar.
 
@@ -20,3 +20,4 @@
 - Preferências do usuário (`gExcl`, `gJan`, `custoAuto`...) continuam sincronizando.
 - Login obrigatório (30/11/2026): `portao.js` cobre o app até entrar na conta (base comum de todos os apps). Não há mais botão de conta no topo; o "Sair" fica em Ajustes › Conta. No celular, ao rolar, o botão de ajustes some e o olho e o + diminuem juntos.
 - Guias no celular (30/11/2026): ficam dentro do `main` (`#tabsHost`) e sobem junto com o conteúdo ao rolar; no PC o `render()` devolve o `nav#tabs` para o cabeçalho (menu lateral).
+- Aba Cenários (30/11/2026, `vCen`): (1) casa — continuar pagando x quitar com FGTS na liberação (2 em 2 anos) x quitar agora com dinheiro próprio, simulação mês a mês até o fim do financiamento (dívida `casa` lida do Contas em `gDiv`, FGTS desta carteira, CDI das taxas, TR e saque-aniversário nas premissas) + checklist pós-quitação (termo de quitação, averbação do cancelamento da alienação fiduciária); (2) saída do emprego — sem justa causa, acordo 484-A, pedido e justa causa, com aviso proporcional, projeção do aviso no 13º/férias, multa sobre o valor para fins rescisórios e seguro-desemprego (teto 2026 R$ 2.518,65). Premissas em `S.settings.cen`. Juros das dívidas do Contas vêm em % ao ano (convertidos para % ao mês em `lerContas`); saldo das dívidas = valor de quitação.

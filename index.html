@@ -1903,6 +1903,7 @@
         wallet: '<path d="M4 7h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4zM4 7V6a2 2 0 0 1 2-2h10v3M16 14h2"/>',
         briefcase: '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',
         pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+        fork: '<path d="M6 3v5a5 5 0 0 0 5 5h7M15 9l3 4-3 4M6 21v-6"/>',
         spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
       };
       const ic = (n) => `<svg class="i" viewBox="0 0 24 24">${IC[n]}</svg>`;
@@ -2195,6 +2196,7 @@
         const tabs = [
           ["resumo", "Resumo", "home"],
           ["diag", "Diagnóstico", "pulse"],
+          ["cen", "Cenários", "fork"],
           ...(mob ? [] : [["assist", "Assistente", "spark"]]),
           ...S.categories.map((c) => [c.id, c.label, tabIc(c)]),
         ];
@@ -2212,7 +2214,7 @@
           )
           .join("");
         $("v").innerHTML =
-          TAB === "resumo" ? vResumo() : TAB === "diag" ? vDiag() : TAB === "assist" ? vAssist() : vGuia(cat(TAB));
+          TAB === "resumo" ? vResumo() : TAB === "diag" ? vDiag() : TAB === "cen" ? vCen() : TAB === "assist" ? vAssist() : vGuia(cat(TAB));
         if (TAB === "assist") holoStart();
         const pgs = $("v").querySelector(".pgs");
         if (pgs) {
@@ -2654,6 +2656,165 @@
       }
       const P_ = (v) => N(v, Math.abs(v) < 10 ? 1 : 0) + "%";
       const R0 = (v) => "R$ " + N(Math.round(v), 0);
+      /* ---------- Cenários (30/11/2026): casa (quitar x continuar) e saída do emprego ---------- */
+      // Premissas ficam em S.settings.cen. Dívida da casa vem do app de contas (gDiv); FGTS desta carteira.
+      const CEN_DEF = { adm: "2011-07-01", rem: 0, fv: 0, adiant13: "", baseResc: 0, baseEm: "", depFgts: 0, aniv: 1, trM: 0.17, fgtsLib: "2027-10-23", dataDem: "" };
+      const cenS = () => Object.assign({}, CEN_DEF, S.settings.cen || {});
+      function cenSet(k, v, tipo) {
+        const c = Object.assign({}, S.settings.cen || {});
+        c[k] = tipo === "n" ? (String(v).trim() === "" ? "" : num(v)) : tipo === "i" ? parseInt(v, 10) || 0 : v;
+        S.settings.cen = c;
+        save();
+      }
+      const dIso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      const mesAno = (d) => d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(". de ", "/").replace(" de ", "/").replace(".", "");
+      const addM = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), 28), 12);
+      function saqueAniv(F) {
+        const T = [[500, 0.5, 0], [1000, 0.4, 50], [5000, 0.3, 150], [10000, 0.2, 650], [15000, 0.15, 1150], [20000, 0.1, 1900], [Infinity, 0.05, 2900]];
+        const f = T.find((x) => F <= x[0]);
+        return F > 0 ? F * f[1] + f[2] : 0;
+      }
+      function casaDiv() {
+        const l = S.settings.gDiv || [];
+        return l.find((d) => d.id === "casa") || l.find((d) => /financ|imob|habita|casa|apart|im[oó]vel/i.test(d.n) && !/fies/i.test(d.n)) || null;
+      }
+      function cenCasa(c) {
+        const d = casaDiv();
+        if (!d || !(d.saldo > 0) || !(d.parc > 0)) return null;
+        const S0 = d.saldo, P = d.parc, E = +d.encargos || 0, ia = d.juros != null ? +d.juros : 7.66;
+        const i = ia / 100 / 12, tr = (+c.trM || 0) / 100, jam = 0.002466 + tr;
+        const rInv = (Math.pow(1 + (S.settings.taxas.cdi || 0) / 100, 1 / 12) - 1) * 0.85;
+        const dep = +c.depFgts || 0, F0 = fgtsSaldo(), hj = new Date(), lib = new Date((c.fgtsLib || "2027-10-23") + "T12:00");
+        function sim(modo, T) {
+          let s = S0, F = F0, inv = 0, cust = 0, bolso = 0, usouF = 0, fim = null, t = 0;
+          if (modo === "agora") { inv -= s; bolso += s; s = 0; fim = hj; }
+          while (T ? t < T : s > 0 && t < 600) {
+            t++;
+            const dt = addM(hj, t), m = dt.getMonth() + 1;
+            inv *= 1 + rInv;
+            F = F * (1 + jam) + dep;
+            if (c.aniv && m === +c.aniv) { const a = saqueAniv(F); F -= a; inv += a; }
+            if (s > 0) {
+              const j = s * ((1 + tr) * (1 + i) - 1) + E, pg = Math.min(P, s + j);
+              cust += j; bolso += pg; s = s + j - pg;
+              if (s < 0.01) { s = 0; fim = dt; }
+              if (modo === "fgts" && s > 0 && dt >= lib) {
+                const u = Math.min(F, s); F -= u; s -= u; usouF += u;
+                if (s > 0) { inv -= s; bolso += s; s = 0; }
+                fim = dt;
+              }
+            } else inv += P;   // parcela que deixou de existir vai para o investimento
+          }
+          return { cust, bolso, usouF, inv, F, s, fim, patr: inv + F - s };
+        }
+        const base = sim("manter"), T = Math.max(1, Math.round((base.fim - hj) / (30.44 * 864e5)));
+        const L = [
+          { k: "manter", n: "Continuar pagando até o fim", r: sim("manter", T) },
+          { k: "fgts", n: "Quitar com o FGTS em " + mesAno(lib), r: sim("fgts", T) },
+          { k: "agora", n: "Quitar agora com dinheiro próprio", r: sim("agora", T) },
+        ];
+        const best = L.reduce((a, b) => (b.r.patr > a.r.patr ? b : a));
+        return { d, S0, P, E, ia, T, fimBase: base.fim, L, best, rInv, jam, lib };
+      }
+      function cenResc(c) {
+        const R = +c.rem || 0;
+        if (!(R > 0)) return null;
+        const D = c.dataDem ? new Date(c.dataDem + "T12:00") : new Date(), adm = new Date((c.adm || "2011-07-01") + "T12:00"), dia = R / 30;
+        let anos = D.getFullYear() - adm.getFullYear();
+        if (D.getMonth() < adm.getMonth() || (D.getMonth() === adm.getMonth() && D.getDate() < adm.getDate())) anos--;
+        const avD = Math.min(90, 30 + 3 * Math.max(0, anos));
+        const plus = (d, n) => new Date(d.getTime() + n * 864e5);
+        // avos do 13º: meses do ano com 15+ dias trabalhados; se a projeção passa do ano, o 13º do ano fica integral
+        const av13 = (fim) => {
+          if (fim.getFullYear() > D.getFullYear()) return { cur: 12, prox: fim.getMonth() + (fim.getDate() >= 15 ? 1 : 0) };
+          return { cur: fim.getMonth() + (fim.getDate() >= 15 ? 1 : 0), prox: 0 };
+        };
+        // avos de férias proporcionais: desde o último aniversário de admissão
+        const avF = (fim) => {
+          let a = new Date(fim.getFullYear(), adm.getMonth(), adm.getDate(), 12);
+          if (a > fim) a = new Date(fim.getFullYear() - 1, adm.getMonth(), adm.getDate(), 12);
+          let m = (fim.getFullYear() - a.getFullYear()) * 12 + fim.getMonth() - a.getMonth(), dd = fim.getDate() - a.getDate();
+          if (dd < 0) { m--; dd += 30; }
+          return Math.min(12, m + (dd >= 14 ? 1 : 0));
+        };
+        const ad13 = c.adiant13 === "" || c.adiant13 == null ? (D.getMonth() >= 10 ? R / 2 : 0) : +c.adiant13;
+        let base = +c.baseResc || 0;
+        if (base && c.baseEm) { const be = new Date(c.baseEm + "-01T12:00"); base += 0.08 * R * Math.max(0, (D.getFullYear() - be.getFullYear()) * 12 + D.getMonth() - be.getMonth()); }
+        const sd = (m) => (m <= 2222.17 ? Math.max(1621, m * 0.8) : m <= 3703.99 ? 1777.74 + 0.5 * (m - 2222.17) : 2518.65);
+        const saldo = dia * D.getDate(), fv = (+c.fv || 0) * R * (4 / 3);
+        function caso(tipo) {
+          const V = [];
+          let fim = D, aviso = 0;
+          if (tipo === "sem") { aviso = dia * avD; fim = plus(D, avD); }
+          if (tipo === "acordo") { aviso = (dia * avD) / 2; fim = plus(D, Math.round(avD / 2)); }
+          V.push(["Saldo de salário (" + D.getDate() + " dias)", saldo]);
+          if (aviso) V.push(["Aviso prévio indenizado (" + (tipo === "acordo" ? Math.round(avD / 2) + " de " + avD : avD) + " dias)", aviso]);
+          let d13 = 0, fp = 0;
+          if (tipo !== "justa") {
+            const a = av13(fim);
+            d13 = Math.max(0, (R / 12) * a.cur - ad13) + (R / 12) * a.prox;
+            V.push(["13º (" + a.cur + "/12" + (a.prox ? " + " + a.prox + "/12 do ano seguinte" : "") + (ad13 ? ", menos o adiantado" : "") + ")", d13]);
+            fp = (R / 12) * avF(fim) * (4 / 3);
+            V.push(["Férias proporcionais + 1/3 (" + avF(fim) + "/12)", fp]);
+          }
+          if (fv) V.push(["Férias vencidas + 1/3", fv]);
+          const verbas = V.reduce((x, y) => x + y[1], 0);
+          const pm = tipo === "sem" ? 0.4 : tipo === "acordo" ? 0.2 : 0;
+          const multa = pm * (base + 0.08 * (saldo + aviso + d13));
+          const seg = tipo === "sem" ? 5 * sd(R) : 0;
+          return { V, verbas, multa, seg, total: verbas + multa + seg, trib: saldo + d13 };
+        }
+        return { D, anos, avD, base, ad13, R,
+          L: [
+            { k: "sem", n: "Demitido sem justa causa", r: caso("sem") },
+            { k: "acordo", n: "Acordo (art. 484-A da CLT)", r: caso("acordo") },
+            { k: "pedido", n: "Pedido de demissão", r: caso("pedido") },
+            { k: "justa", n: "Demitido por justa causa", r: caso("justa") },
+          ] };
+      }
+      function vCen() {
+        const c = cenS(), ca = cenCasa(c), re = cenResc(c), F = fgtsSaldo();
+        const row = (t, v, cls, sm) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
+        const inp = (lb, k, v, tipo, extra) => `<label>${lb}<input ${tipo === "d" ? 'type="date"' : tipo === "m" ? 'type="month"' : 'type="text" inputmode="decimal" autocomplete="off"' + (tipo === "n" ? " data-m" : "")} value="${v == null ? "" : esc(String(v))}" onchange="cenSet('${k}',this.value,'${tipo === "d" || tipo === "m" ? "s" : tipo === "i" ? "i" : "n"}')"${extra || ""}></label>`;
+        let h = `<div class="dg-hero"><div class="k">Cenários</div><div class="s" style="margin-top:4px">Quitar a casa ou continuar pagando, e quanto você recebe em cada tipo de saída do emprego. Muda sozinho conforme os dados dos apps.</div></div>`;
+        // ---------- casa ----------
+        h += `<div class="dg-2"><div><div class="dg-sec">Casa: quitar ou continuar pagando?</div>`;
+        if (!ca) h += `<div class="dg-list">${row("Sem o financiamento no app de contas", "—", "", "Cadastre a dívida da casa no Contas (com parcela, juros e saldo) para ver os cenários.")}</div>`;
+        else {
+          const dif = (x) => x.r.patr - ca.L[0].r.patr;
+          h += `<div class="dg-list">${row("Saldo devedor hoje", R(ca.S0))}${row("Parcela", R(ca.P), "", "Juros " + N(ca.ia) + "% a.a. + TR" + (ca.E ? " · seguros e taxa ≈ " + R(ca.E) : ""))}${row("FGTS hoje", R(F), "", "Pode ir para a casa a partir de " + new Date(ca.lib).toLocaleDateString("pt-BR"))}${row("Comparação até", mesAno(ca.fimBase), "", "Fim do financiamento se continuar pagando")}</div>`;
+          ca.L.forEach((x) => {
+            const r = x.r, b = x === ca.best;
+            h += `<div class="dg-list" style="margin-top:12px;${b ? "border-color:var(--up);" : ""}"><div class="dg-row soma"><div class="tx"><b>${esc(x.n)}${b ? " · melhor" : ""}</b><small>${r.fim ? "Casa quitada em " + mesAno(r.fim) : ""}</small></div></div>${row("Juros, TR, seguros e taxa pagos", R(r.cust))}${row("Sai do seu bolso para a casa", R(r.bolso))}${r.usouF ? row("FGTS usado na casa", R(r.usouF)) : ""}${row("Investido (dinheiro livre) em " + mesAno(ca.fimBase), R(r.inv), r.inv < 0 ? "vneg" : "")}${row("FGTS em " + mesAno(ca.fimBase) + " (preso)", R(r.F))}${row("Patrimônio no fim (investido + FGTS)", R(r.patr), "", x.k === "manter" ? "Referência" : (dif(x) >= 0 ? "+" : "−") + R(Math.abs(dif(x))) + " em relação a continuar")}</div>`;
+          });
+          const cf = ca.L[1].r, cm = ca.L[0].r;
+          h += `<div class="note" style="margin-top:10px">Investimento rendendo o CDI (${N(S.settings.taxas.cdi)}% ao ano) menos 15% de IR (${N(ca.rInv * 100, 2)}% ao mês líquido). FGTS rende 3% a.a. + TR (${N(ca.jam * 100, 3)}% ao mês)${c.aniv ? ", com o saque-aniversário de cada ano indo para o investimento" : ""}. Depois de quitar, a parcela que sobra vai para o investimento todo mês. Usar o FGTS na casa só é permitido de 2 em 2 anos.</div>`;
+          h += `<div class="dg-list" style="margin-top:12px"><div class="dg-row soma"><div class="tx"><b>Por que</b></div></div>${row("O FGTS rende menos que a dívida custa", "", "", "O FGTS rende ≈ " + N((Math.pow(1 + ca.jam, 12) - 1) * 100, 1) + "% ao ano e a casa custa ≈ " + N(((1 + ca.ia / 1200) * (1 + (+c.trM || 0) / 100)) ** 12 * 100 - 100, 1) + "% ao ano mais seguros. Tirar dinheiro do FGTS para abater a casa é ganho certo.")}${row("Dinheiro próprio: quase empata", "", "", "Investido, rende ≈ " + N((Math.pow(1 + ca.rInv, 12) - 1) * 100, 1) + "% ao ano líquido, perto do custo da casa. Quitar agora com dinheiro próprio ainda deixa o FGTS parado e tira liquidez.")}${row("Economia ao quitar com o FGTS", R(cm.cust - cf.cust), "vpos", "Juros, TR, seguros e taxa que deixam de ser pagos, e a parcela fica livre a partir de " + (cf.fim ? mesAno(addM(cf.fim, 1)) : "-") + ".")}</div>`;
+          h += `<div class="dg-list" style="margin-top:12px"><div class="dg-row soma"><div class="tx"><b>Quando quitar: o que fazer</b><small>Não é transferência e não paga ITBI: o imóvel já é seu. O que existe é a alienação fiduciária da Caixa na matrícula, que precisa ser cancelada.</small></div></div>${[
+            ["Pedir o termo de quitação à Caixa", "A Caixa tem 30 dias da liquidação para fornecer o termo (Lei 9.514/97, art. 25, § 1º). Peça também a autorização para cancelar a alienação fiduciária."],
+            ["Cancelar o registro no Cartório de Registro de Imóveis", "Com o termo, o cartório averba o cancelamento da propriedade fiduciária na matrícula (art. 25, § 2º). Confira se a Caixa envia direto ao cartório pelo sistema eletrônico; os emolumentos ficam por sua conta."],
+            ["Pegar a matrícula atualizada", "Peça a certidão de inteiro teor depois da averbação e guarde junto com o termo de quitação."],
+            ["Conferir débito automático e seguros", "O seguro do financiamento (MIP/DFI) acaba com a quitação; confira se não sobrou débito em conta. Se quiser, contrate um seguro residencial próprio."],
+          ].map((x, i) => `<div class="dg-row"><i class="dot info"></i><div class="tx"><b>${i + 1}. ${x[0]}</b><small>${x[1]}</small></div></div>`).join("")}</div>`;
+        }
+        // ---------- saída do emprego ----------
+        h += `</div><div><div class="dg-sec">Se sair da empresa: quanto recebe</div>`;
+        if (!re) h += `<div class="dg-list">${row("Informe sua remuneração nas premissas abaixo", "—", "", "Salário mais a média das horas extras e adicionais.")}</div>`;
+        else {
+          h += `<div class="dg-list">${row("Tempo de casa", re.anos + " anos", "", "Aviso prévio proporcional: " + re.avD + " dias (Lei 12.506/2011)")}${row("Simulado para", re.D.toLocaleDateString("pt-BR"))}${row("FGTS em conta", R(F), "", c.aniv ? "Você está no saque-aniversário: na saída, esse saldo fica preso" : "Saque-rescisão: sacado na demissão sem justa causa")}${row("Base da multa (valor para fins rescisórios)", R(re.base), "", "Multa de 40% ≈ " + R(re.base * 0.4))}</div>`;
+          re.L.forEach((x, idx) => {
+            const r = x.r;
+            h += `<div class="dg-list" style="margin-top:12px;${idx === 0 ? "border-color:var(--up);" : ""}"><div class="dg-row soma"><div class="tx"><b>${esc(x.n)}</b></div><div class="vl m">${R(r.total)}</div></div>${r.V.map((v) => row(esc(v[0]), R(v[1]))).join("")}${r.multa ? row("Multa do FGTS (" + (x.k === "sem" ? "40%" : "20%") + ")", R(r.multa), "vpos", "Livre para sacar") : ""}${r.seg ? row("Seguro-desemprego", R(r.seg), "vpos", "5 parcelas de " + R(r.seg / 5) + " (teto de 2026)") : ""}${row("FGTS que fica na conta", R(F), "", x.k === "sem" || x.k === "acordo" ? (c.aniv ? "Preso por causa do saque-aniversário (só a multa é liberada)" : x.k === "acordo" ? "Saque de 80% do saldo" : "Liberado para saque") : "Não é liberado nesse tipo de saída")}</div>`;
+          });
+          h += `<div class="note" style="margin-top:10px">Valores brutos e estimados. Saldo de salário e 13º têm INSS e IR (≈ ${R(re.L[0].r.trib * 0.3)} de desconto na demissão sem justa causa); aviso indenizado, férias indenizadas + 1/3 e multa do FGTS são isentos de IR. PLR proporcional depende do acordo coletivo. Seguro-desemprego só na demissão sem justa causa. No pedido de demissão, o aviso de 30 dias é seu: cumpra ou tem o desconto.</div>`;
+          const s = re.L[0].r, a = re.L[1].r, p = re.L[2].r;
+          h += `<div class="dg-list" style="margin-top:12px"><div class="dg-row soma"><div class="tx"><b>Melhor estratégia</b></div></div>${row("Se a empresa quiser te desligar", "", "", "Demissão sem justa causa é o melhor caminho: " + R(s.total - p.total) + " a mais que pedir demissão. Não aceite trocar por pedido de demissão.")}${row("Se você quiser sair", "", "", "Proponha o acordo do art. 484-A antes de pedir demissão: " + R(a.total - p.total) + " a mais (metade do aviso e multa de 20%), sem seguro-desemprego.")}${row("Saque-aniversário", "", "", c.aniv ? "Enquanto estiver nele, a demissão libera só a multa e os " + R(F) + " ficam presos. Voltar para o saque-rescisão demora 25 meses. Como o plano é usar o FGTS na casa em " + mesAno(ca ? ca.lib : new Date("2027-10-23")) + ", ficar nele só pesa se a saída acontecer antes disso." : "Você está no saque-rescisão: na demissão sem justa causa saca o saldo inteiro.")}${row("Reserva de emergência", "", "", "Com a multa e o seguro, a demissão sem justa causa dá " + R(s.multa + s.seg) + " além das verbas. O FGTS não conta como reserva enquanto estiver no saque-aniversário.")}</div>`;
+        }
+        h += `</div></div>`;
+        // ---------- premissas ----------
+        h += `<details class="dg-list" style="margin-top:22px"><summary class="dg-row soma" style="cursor:pointer"><div class="tx"><b>Premissas (editáveis)</b><small>Ficam salvas e sincronizam entre os aparelhos</small></div></summary><div style="padding:14px"><div class="two">${inp("Remuneração mensal (R$)", "rem", c.rem || "", "n")}${inp("Data de admissão", "adm", c.adm, "d")}</div><div class="two">${inp("Simular saída em", "dataDem", c.dataDem, "d")}${inp("Períodos de férias vencidas", "fv", c.fv, "i")}</div><div class="two">${inp("13º já adiantado (R$, vazio = automático)", "adiant13", c.adiant13, "n")}${inp("Valor para fins rescisórios (R$)", "baseResc", c.baseResc || "", "n")}</div><div class="two">${inp("Mês do valor rescisório", "baseEm", c.baseEm, "m")}${inp("Depósito médio de FGTS por mês (R$)", "depFgts", c.depFgts || "", "n")}</div><div class="two">${inp("Mês do saque-aniversário (0 = não aderiu)", "aniv", c.aniv, "i")}${inp("TR ao mês (%)", "trM", c.trM, "n")}</div><div class="two">${inp("FGTS liberado para a casa em", "fgtsLib", c.fgtsLib, "d")}<div></div></div></div></details>`;
+        return h;
+      }
       function vDiag() {
         const d = diagDados(), ins = insights(), nv = d.nota == null ? "Sem dados" : d.nota >= 75 ? "Saudável" : d.nota >= 50 ? "Atenção" : "Crítico";
         const cl = (p) => (p.nd ? "nd" : p.sc >= 75 ? "ok" : p.sc >= 45 ? "at" : "cr");
@@ -4182,15 +4343,30 @@
         });
         const dl = st.outras || st.dividas || st.financiamentos || st.emprestimos || st.debts || [],
           tx = (x) => {
+            // "juros" no app de contas é % ao ano: converte para % ao mês
+            if (x.juros != null && x.juros !== "" && pk(x, ["taxa", "taxaMensal", "taxa_mensal"]) == null)
+              return +x.juros > 0 ? (Math.pow(1 + +x.juros / 100, 1 / 12) - 1) * 100 : null;
             const v = pk(x, ["taxa", "taxaMensal", "juros", "taxa_mensal"]);
             return v == null ? null : +v;
           },
+          quit = (x) => {
+            // quanto custa quitar hoje (financiamento pelo saldo, ou valor presente das parcelas com os juros)
+            const rest = Math.max(0, (+x.total || 0) - (+x.pago || 0)), n = +x.prazo || 0, p = +x.parcela || 0, a = +x.juros || 0;
+            const mh = new Date(), mk = mh.getFullYear() + "-" + String(mh.getMonth() + 1).padStart(2, "0");
+            if (+x.saldoDevedor > 0 && x.saldoEm === mk) return +x.saldoDevedor;
+            if (x.base === "saldo") return rest;
+            if (n > 0 && p > 0 && a > 0) { const i = Math.pow(1 + a / 100, 1 / 12) - 1; return Math.min(rest, (p * (1 - Math.pow(1 + i, -n))) / i); }
+            return rest;
+          },
           divs = (Array.isArray(dl) ? dl : [])
             .map((x) => ({
+              id: x.id || "",
               n: x.nome || x.descricao || x.titulo || "Dívida",
+              juros: x.juros != null && x.juros !== "" ? +x.juros : null,
+              encargos: +x.encargos || 0,
               saldo:
                 x.total != null && x.pago != null
-                  ? Math.max(0, (+x.total || 0) - (+x.pago || 0))
+                  ? quit(x)
                   : +pk(x, ["saldo", "saldoDevedor", "saldo_devedor", "valor", "total"]) || 0,
               parc: +pk(x, ["parcela", "valorParcela", "valor_parcela"]) || 0,
               prazo: +x.prazo || 0,
@@ -5445,7 +5621,11 @@
             ri: (m.rendas || []).map((x) => [x.data || "", +x.valor || 0]),
           };
         });
-        if (!ks.some((k) => h[k].t > 0)) return 0;
+        if (!ks.some((k) => h[k].t > 0)) {
+          // sem meses com despesas ainda: guarda pelo menos dívidas e cartões (usados no diagnóstico e nos cenários)
+          Object.assign(S.settings, lerContas(st));
+          return 0;
+        }
         const s = S.settings,
           first = !s.gHist && s.gExcl === undefined;
         s.gHist = h;
@@ -5484,6 +5664,7 @@
               return false;
             }
             if (!resumir(st)) {
+              if ((S.settings.gDiv || []).length) save(true);
               gStatus = {
                 ok: 0,
                 em: Date.now(),
