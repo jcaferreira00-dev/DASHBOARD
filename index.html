@@ -2070,7 +2070,7 @@
           (d.moves || [])
             .filter((m) => m.itemId === i.id)
             .forEach((m) => (inv += m.tipo === "entrada" ? m.valor : -m.valor));
-          const w = (i.pct == null ? 100 : i.pct) / 100;
+          const w = (i.vest ? vestPct(i.vest) : i.pct == null ? 100 : i.pct) / 100;
           return {
             id: i.id,
             disp: i.disp,
@@ -2083,7 +2083,7 @@
             at: (i.saldoAtual || 0) * w,
             inv: inv * w,
             sub: [
-              w < 1 ? "Saldo " + R(i.saldoAtual) + " · conta " + N(w * 100, 1) + "% no total" : "",
+              w < 1 ? "Saldo " + R(i.saldoAtual) + " · conta " + N(w * 100, 1) + "% no total" + (i.vest ? vestProx(i.vest) : "") : "",
               ruleTxt(i),
             ]
               .filter(Boolean)
@@ -2119,6 +2119,35 @@
               )
             : 0;
       const dtb = (d) => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "");
+      /* carência da parte da empresa em previdência corporativa (PACK Klabin): v = {inicio, de, ate}
+         de "de" anos de plano em diante vale anos/ate (5 anos = 50%, 6 = 60% … 10 = 100%); antes disso, 0% */
+      function vestAnos(v, D) {
+        const a = new Date(v.inicio + "T12:00"), d = D || new Date();
+        let n = d.getFullYear() - a.getFullYear();
+        if (d.getMonth() < a.getMonth() || (d.getMonth() === a.getMonth() && d.getDate() < a.getDate())) n--;
+        return Math.max(0, n);
+      }
+      function vestPct(v, D) {
+        const n = vestAnos(v, D), de = v.de || 5, ate = v.ate || 10;
+        return n < de ? 0 : Math.min(100, Math.round((n / ate) * 100));
+      }
+      function vestProx(v) {
+        const n = vestAnos(v), ate = v.ate || 10;
+        if (n >= ate) return "";
+        const a = new Date(v.inicio + "T12:00"), prox = new Date(a.getFullYear() + Math.max(n + 1, v.de || 5), a.getMonth(), a.getDate(), 12);
+        return " · " + vestPct(v, prox) + "% em " + String(prox.getMonth() + 1).padStart(2, "0") + "/" + prox.getFullYear();
+      }
+      /* PACK: sua parte + parte adquirida da empresa numa data (para os Cenários) */
+      function packInf(D) {
+        const it = ((S.data.previdencia && S.data.previdencia.items) || []).filter((i) => i.pack);
+        if (!it.length) return null;
+        let sua = 0, emp = 0, adq = 0, pc = 0, v = null;
+        it.forEach((i) => {
+          if (i.pack === "empresa") { emp += +i.saldoAtual || 0; pc = i.vest ? vestPct(i.vest, D) : 100; adq += (+i.saldoAtual || 0) * pc / 100; v = i.vest || v; }
+          else sua += +i.saldoAtual || 0;
+        });
+        return { sua, emp, adq, pc, v };
+      }
       const ruleTxt = (o) =>
         [
           o.disp != null && o.disp !== "" && +o.disp < 100 ? N(+o.disp, 0) + "% resgatável" : "",
@@ -2815,13 +2844,14 @@
         if (!re) h += `<div class="dg-list">${row("Informe sua remuneração nas premissas abaixo", "—", "", "Salário mais a média das horas extras e adicionais.")}</div>`;
         else {
           h += `<div class="dg-list">${row("Tempo de casa", re.anos + " anos", "", "Aviso prévio proporcional: " + re.avD + " dias (Lei 12.506/2011)")}${row("Simulado para", re.D.toLocaleDateString("pt-BR"))}${row("FGTS em conta", R(F), "", c.aniv ? "Você está no saque-aniversário: na saída, esse saldo fica preso" : "Saque-rescisão: sacado na demissão sem justa causa")}${row("Base da multa (valor para fins rescisórios)", R(re.base), "", "Multa de 40% ≈ " + R(re.base * 0.4))}</div>`;
+          const pk = packInf(re.D);
           re.L.forEach((x, idx) => {
             const r = x.r;
-            h += `<div class="dg-list" style="margin-top:12px;${idx === 0 ? "border-color:var(--up);" : ""}"><div class="dg-row soma"><div class="tx"><b>${esc(x.n)}</b></div><div class="vl m">${R(r.total)}</div></div>${r.V.map((v) => row(esc(v[0]), R(v[1]))).join("")}${r.multa ? row("Multa do FGTS (" + (x.k === "sem" ? "40%" : "20%") + ")", R(r.multa), "vpos", "Livre para sacar") : ""}${r.seg ? row("Seguro-desemprego", R(r.seg), "vpos", "5 parcelas de " + R(r.seg / 5) + " (teto de 2026)") : ""}${row("FGTS que fica na conta", R(F), "", x.k === "sem" || x.k === "acordo" ? (c.aniv ? "Preso por causa do saque-aniversário (só a multa é liberada)" : x.k === "acordo" ? "Saque de 80% do saldo" : "Liberado para saque") : "Não é liberado nesse tipo de saída")}</div>`;
+            h += `<div class="dg-list" style="margin-top:12px;${idx === 0 ? "border-color:var(--up);" : ""}"><div class="dg-row soma"><div class="tx"><b>${esc(x.n)}</b></div><div class="vl m">${R(r.total)}</div></div>${r.V.map((v) => row(esc(v[0]), R(v[1]))).join("")}${r.multa ? row("Multa do FGTS (" + (x.k === "sem" ? "40%" : "20%") + ")", R(r.multa), "vpos", "Livre para sacar") : ""}${r.seg ? row("Seguro-desemprego", R(r.seg), "vpos", "5 parcelas de " + R(r.seg / 5) + " (teto de 2026)") : ""}${row("FGTS que fica na conta", R(F), "", x.k === "sem" || x.k === "acordo" ? (c.aniv ? "Preso por causa do saque-aniversário (só a multa é liberada)" : x.k === "acordo" ? "Saque de 80% do saldo" : "Liberado para saque") : "Não é liberado nesse tipo de saída")}${pk ? row("Previdência da Klabin (PACK)", R(pk.sua + pk.adq), "vpos", "Sua parte " + R(pk.sua) + " + " + pk.pc + "% da parte da empresa (" + R(pk.adq) + " de " + R(pk.emp) + "). Resgate ou portabilidade; fora do total acima" + (x.k === "justa" ? ". Na justa causa, confira no regulamento se a parte da empresa é paga" : "")) : ""}</div>`;
           });
           h += `<div class="note" style="margin-top:10px">Valores brutos e estimados. Saldo de salário e 13º têm INSS e IR (≈ ${R(re.L[0].r.trib * 0.3)} de desconto na demissão sem justa causa); aviso indenizado, férias indenizadas + 1/3 e multa do FGTS são isentos de IR. PLR proporcional depende do acordo coletivo. Seguro-desemprego só na demissão sem justa causa. No pedido de demissão, o aviso de 30 dias é seu: cumpra ou tem o desconto.</div>`;
           const s = re.L[0].r, a = re.L[1].r, p = re.L[2].r;
-          h += `<div class="dg-list" style="margin-top:12px"><div class="dg-row soma"><div class="tx"><b>Melhor estratégia</b></div></div>${row("Se a empresa quiser te desligar", "", "", "Demissão sem justa causa é o melhor caminho: " + R(s.total - p.total) + " a mais que pedir demissão. Não aceite trocar por pedido de demissão.")}${row("Se você quiser sair", "", "", "Proponha o acordo do art. 484-A antes de pedir demissão: " + R(a.total - p.total) + " a mais (metade do aviso e multa de 20%), sem seguro-desemprego.")}${row("Saque-aniversário", "", "", c.aniv ? "Enquanto estiver nele, a demissão libera só a multa e os " + R(F) + " ficam presos. Voltar para o saque-rescisão demora 25 meses. Como o plano é usar o FGTS na casa em " + mesAno(ca ? ca.lib : new Date("2027-10-23")) + ", ficar nele só pesa se a saída acontecer antes disso." : "Você está no saque-rescisão: na demissão sem justa causa saca o saldo inteiro.")}${row("Reserva de emergência", "", "", "Com a multa e o seguro, a demissão sem justa causa dá " + R(s.multa + s.seg) + " além das verbas. O FGTS não conta como reserva enquanto estiver no saque-aniversário.")}</div>`;
+          h += `<div class="dg-list" style="margin-top:12px"><div class="dg-row soma"><div class="tx"><b>Melhor estratégia</b></div></div>${row("Se a empresa quiser te desligar", "", "", "Demissão sem justa causa é o melhor caminho: " + R(s.total - p.total) + " a mais que pedir demissão. Não aceite trocar por pedido de demissão.")}${row("Se você quiser sair", "", "", "Proponha o acordo do art. 484-A antes de pedir demissão: " + R(a.total - p.total) + " a mais (metade do aviso e multa de 20%), sem seguro-desemprego.")}${row("Saque-aniversário", "", "", c.aniv ? "Enquanto estiver nele, a demissão libera só a multa e os " + R(F) + " ficam presos. Voltar para o saque-rescisão demora 25 meses. Como o plano é usar o FGTS na casa em " + mesAno(ca ? ca.lib : new Date("2027-10-23")) + ", ficar nele só pesa se a saída acontecer antes disso." : "Você está no saque-rescisão: na demissão sem justa causa saca o saldo inteiro.")}${row("Reserva de emergência", "", "", "Com a multa e o seguro, a demissão sem justa causa dá " + R(s.multa + s.seg) + " além das verbas. O FGTS não conta como reserva enquanto estiver no saque-aniversário.")}${pk && pk.v && pk.pc < 100 ? row("Carência do PACK", "", "", "Hoje você leva " + pk.pc + "% da parte da empresa. Cada aniversário do plano (" + mesAno(new Date(pk.v.inicio + "T12:00")).split("/")[0] + ") libera mais 10%, cerca de " + R(pk.emp * 0.1) + " com o saldo de hoje. Saindo agora, ficam " + R(pk.emp - pk.adq) + " para trás; os 100% chegam em " + mesAno(new Date(new Date(pk.v.inicio + "T12:00").getFullYear() + (pk.v.ate || 10), new Date(pk.v.inicio + "T12:00").getMonth(), 15)) + ". Se puder escolher a data de saída, sair logo depois de um aniversário do plano rende mais.") : ""}</div>`;
         }
         h += `</div></div>`;
         // ---------- premissas ----------
@@ -6127,6 +6157,8 @@
             it.saldoAtual = +x.saldoAtual || 0;
             if (x.inst) it.inst = x.inst;
             if (x.subtitulo) it.subtitulo = x.subtitulo;
+            // regras: % que conta no total, % resgatável, condição e data de liberação (ex.: parte da empresa no PACK, com carência)
+            for (const k of ["pct", "disp", "cond", "lib", "vest", "pack"]) if (x[k] !== undefined) { if (x[k] === null || x[k] === "") delete it[k]; else it[k] = x[k]; }
             if (x.aplicado != null) {
               d.moves = d.moves.filter((m) => m.itemId !== it.id);
               d.moves.push({ id: uid(), itemId: it.id, tipo: "entrada", valor: +x.aplicado, data: x.desde || hoje });

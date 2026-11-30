@@ -11,7 +11,7 @@
 - Se a leitura do app de contas der "sem permissão", é regra do Firestore: a regra de `gastosmensais_usuarios/{uid}` precisa permitir leitura para o mesmo usuário logado.
 
 ## Publicação
-- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v32) quando mudar o código.
+- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v33) quando mudar o código.
 - Ao pedir mudança, incluir só o que foi pedido: não substituir nem esconder cálculos e informações que já existiam.
 - Visual: tudo com o mesmo alinhamento e blocos simétricos. Em dúvida, mostrar prévia antes de publicar.
 
@@ -26,3 +26,4 @@
 - Pacote de dados (30/11/2026, `aplicarPacotePat`): o Importar aceita `tipo: "pacote-patrimonio"` e atualiza só o que vem no arquivo — carteira por categoria (`acoes`, `fiis`, `rf`; com `substituir` remove só ativos BRL com código da B3/Tesouro que não vieram), item do FGTS (por nome), contas de saldo em `saldos` (previdência: saldo + um aporte com o valor aplicado), bens (por id/nome), `cen` (mescla), `proventos` e `settings` (só renda, aliq e pgblAporte). `reserva: true` marca a posição como reserva de emergência. Não apaga metas, chaves da brapi, outras categorias nem ativos em dólar. Depois chama `atualizar()` para buscar cotações.
 - Ações alugadas (BTC): `p.alugadas` só informa quantas estão emprestadas; continuam na quantidade do ativo.
 - Renda passiva no Diagnóstico (`rendaPassivaHtml`): lê `S.settings.proventos` ({fonte, ate, mes:{AAAA-MM: valor}, ativo12m}) vindo do extrato da B3. Duas listas de 12 linhas lado a lado (resumo + 9 maiores pagadores | 12 meses).
+- PACK Klabin (30/11/2026): itens da Previdência com `pack: "sua"` (resgate livre) ou `pack: "empresa"` (com `vest: {inicio, de, ate}`: 0% antes de 5 anos, depois anos/10, 100% em 10 anos; só sai no desligamento). `vestPct` calcula sozinho o % que conta no total; `packInf(D)` leva sua parte + parte adquirida da empresa para cada tipo de saída nos Cenários (linha fora do total das verbas) e a "Melhor estratégia" mostra quanto cada aniversário do plano libera.
