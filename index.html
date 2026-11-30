@@ -442,9 +442,6 @@
           width: 22px;
           height: 22px;
         }
-        header .acts .icn {
-          transform: translateY(calc(7px * (1 - var(--p))));
-        }
         header .acts .icn .lt {
           display: none;
         }
@@ -1598,9 +1595,23 @@
         #dCf{width:440px;padding:28px 24px 20px;}
         #aviso{inset:auto 32px 28px 32px;}
       }
+
+      /* 30/11/2026: login obrigatório (portao.js) — sem botão de conta no topo; sair fica nos Ajustes */
+      header #cta{display:none !important;}
+      #cfg{position:relative;}
+      #cfg.sy::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:var(--gold);}
+      header .top #cfg.sy::after{background:#fff;}
+      .conta-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+      .conta-linha .sair-sm{flex:none;height:34px;padding:0 14px;border-radius:10px;font-size:13px;font-weight:600;}
+      /* celular: ao rolar, o botão de ajustes some e o olho fica menor */
+      @media (max-width:760px){
+        header .acts #cfg{width:calc(44px * (1 - var(--p)));min-width:0;padding:0;margin-left:calc(-4px * var(--p));opacity:calc(1 - var(--p) * 2.5);overflow:hidden;}
+        header .acts #eye{transform:scale(calc(1 - .22 * var(--p)));}
+      }
     </style>
   </head>
   <body>
+    <script src="portao.js" data-titulo="Patrimônio" data-icone="icon-192.png"></script>
     <header>
       <div class="w">
         <div class="marca">
@@ -4043,7 +4054,7 @@
  ${sec("Reserva e proteção")}${bar(rs.at, rs.meta)}<div class="two" style="margin-top:12px">${f("mE", "Meta da reserva (R$)", rs.meta)}${f("mC", "Custo mensal de vida (R$)", s.custoMensal)}</div><div class="two">${f("mM", "Meses desejados de reserva", s.mesesReserva, 1)}${f("mS", "Valor rescisório do contrato (R$)", s.rescisao)}</div>
  ${g ? `<label class="ck" style="margin-bottom:12px"><input type="checkbox" class="tg" id="mAu" ${s.custoAuto ? "checked" : ""}>Usar a média do app de contas (${R(g.custo)})</label>` : ""}<button onclick="setV('mE',Math.round(($('mAu')&&$('mAu').checked?${g ? g.custo : 0}:num($('mC').value))*num($('mM').value)))">Meta = custo x meses</button>
  ${sec("Caixa e cotações")}${f("aL", "Valor que costuma ficar disponível (R$)", s.livre)}<label>Chaves da API de cotações (separadas por vírgula)<input id="aT" value="${esc((s.brapiTokens || []).join(","))}"></label>
- ${MOB() ? `${sec("Conta e sincronização")}<div class="note" style="margin:0 0 8px">${esc($("ctS").textContent || "")}</div><div class="ac" style="justify-content:flex-start"><button onclick="$('dCt').showModal()">Conta: entrar ou sair</button></div>` : ""}
+ ${sec("Conta")}<div class="conta-linha"><div class="note" style="margin:0">${esc($("ctS").textContent || "")}<br><span style="opacity:.8">${esc(($("cta") && $("cta").title) || "")}</span></div><button class="sair-sm" onclick="sairConta()">Sair</button></div>
  ${sec("Tema")}<div class="ac temaS" style="justify-content:flex-start">${["auto", "light", "dark"].map((t) => `<button class="${temaAtual() === t ? "p" : ""}" onclick="escolherTema('${t}')">${{ auto: "Automático", light: "Claro", dark: "Escuro" }[t]}</button>`).join("")}</div>
  ${sec("Backup")}<div class="ac" style="justify-content:flex-start"><button onclick="exp()">Exportar backup</button><button onclick="$('aF').click()">Importar backup</button>${localStorage.getItem("carteira_bak") ? '<button onclick="restaurar()">Restaurar versão anterior</button>' : ""}<input type="file" id="aF" accept=".json" hidden onchange="imp(this)"></div>
  <div class="ac" style="position:sticky;bottom:-22px;background:var(--card);padding:12px 0 0;margin-top:14px"><button class="p" onclick="saveMetas()">Salvar</button></div>`;
@@ -5893,6 +5904,12 @@
         if (!ok) avisar("Não foi possível consultar o Banco Central agora.");
       }
       /* ---------- Conta ---------- */
+      // tela de entrada obrigatória (portao.js): aqui só fica o botão de sair
+      async function sairConta() {
+        if (!window.CloudSync) return;
+        try { await CloudSync.logout(); } catch (e) {}
+        $("dMt").close();
+      }
       async function auth(a) {
         const e = $("ctE").value.trim(),
           p = $("ctP").value,
