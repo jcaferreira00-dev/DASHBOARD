@@ -2659,7 +2659,17 @@
       /* ---------- Cenários (30/11/2026): casa (quitar x continuar) e saída do emprego ---------- */
       // Premissas ficam em S.settings.cen. Dívida da casa vem do app de contas (gDiv); FGTS desta carteira.
       const CEN_DEF = { adm: "2011-07-01", rem: 0, fv: 0, adiant13: "", baseResc: 0, baseEm: "", depFgts: 0, aniv: 1, trM: 0.17, fgtsLib: "2027-10-23", dataDem: "" };
-      const cenS = () => Object.assign({}, CEN_DEF, S.settings.cen || {});
+      // Cada dado vem de um lugar só: remuneração e FGTS do mês do Holerite, base da multa do FGTS desta carteira.
+      // O que estiver nas premissas só vale quando a fonte não tem o dado.
+      const fgtsRescInf = () => ((S.data.fgts && S.data.fgts.items) || []).reduce((a, i) => a + (i.totalResc != null && i.totalResc !== "" ? +i.totalResc : 0), 0);
+      const cenS = () => {
+        const c = Object.assign({}, CEN_DEF, S.settings.cen || {}), h = holAtual(), br = fgtsRescInf();
+        c.fonte = {};
+        if (h && +h.bruto > 0) { c.rem = +h.bruto; c.fonte.rem = "Holerite de " + new Date(h.mes + "-02").toLocaleDateString("pt-BR", { month: "long" }); }
+        if (h && +h.fgts > 0) { c.depFgts = +h.fgts; c.fonte.dep = "Holerite"; }
+        if (br > 0) { c.baseResc = br; c.baseEm = c.baseEmFgts || hoje().slice(0, 7); c.fonte.base = "FGTS desta carteira"; }
+        return c;
+      };
       function cenSet(k, v, tipo) {
         const c = Object.assign({}, S.settings.cen || {});
         c[k] = tipo === "n" ? (String(v).trim() === "" ? "" : num(v)) : tipo === "i" ? parseInt(v, 10) || 0 : v;
@@ -2776,6 +2786,7 @@
         const c = cenS(), ca = cenCasa(c), re = cenResc(c), F = fgtsSaldo();
         const row = (t, v, cls, sm) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
         const inp = (lb, k, v, tipo, extra) => `<label>${lb}<input ${tipo === "d" ? 'type="date"' : tipo === "m" ? 'type="month"' : 'type="text" inputmode="decimal" autocomplete="off"' + (tipo === "n" ? " data-m" : "")} value="${v == null ? "" : esc(String(v))}" onchange="cenSet('${k}',this.value,'${tipo === "d" || tipo === "m" ? "s" : tipo === "i" ? "i" : "n"}')"${extra || ""}></label>`;
+        const raw = S.settings.cen || {}, fo = c.fonte || {};
         let h = `<div class="dg-hero"><div class="k">Cenários</div><div class="s" style="margin-top:4px">Quitar a casa ou continuar pagando, e quanto você recebe em cada tipo de saída do emprego. Muda sozinho conforme os dados dos apps.</div></div>`;
         // ---------- casa ----------
         h += `<div class="dg-2"><div><div class="dg-sec">Casa: quitar ou continuar pagando?</div>`;
@@ -2812,8 +2823,18 @@
         }
         h += `</div></div>`;
         // ---------- premissas ----------
-        h += `<details class="dg-list" style="margin-top:22px"><summary class="dg-row soma" style="cursor:pointer"><div class="tx"><b>Premissas (editáveis)</b><small>Ficam salvas e sincronizam entre os aparelhos</small></div></summary><div style="padding:14px"><div class="two">${inp("Remuneração mensal (R$)", "rem", c.rem || "", "n")}${inp("Data de admissão", "adm", c.adm, "d")}</div><div class="two">${inp("Simular saída em", "dataDem", c.dataDem, "d")}${inp("Períodos de férias vencidas", "fv", c.fv, "i")}</div><div class="two">${inp("13º já adiantado (R$, vazio = automático)", "adiant13", c.adiant13, "n")}${inp("Valor para fins rescisórios (R$)", "baseResc", c.baseResc || "", "n")}</div><div class="two">${inp("Mês do valor rescisório", "baseEm", c.baseEm, "m")}${inp("Depósito médio de FGTS por mês (R$)", "depFgts", c.depFgts || "", "n")}</div><div class="two">${inp("Mês do saque-aniversário (0 = não aderiu)", "aniv", c.aniv, "i")}${inp("TR ao mês (%)", "trM", c.trM, "n")}</div><div class="two">${inp("FGTS liberado para a casa em", "fgtsLib", c.fgtsLib, "d")}<div></div></div></div></details>`;
+        const fonteTxt = [fo.rem ? "Remuneração: " + fo.rem + " (" + R(c.rem) + ")" : "Remuneração: informada abaixo", fo.base ? "Base da multa: " + fo.base + " (" + R(c.baseResc) + ")" : "Base da multa: informada abaixo", fo.dep ? "Depósito de FGTS: Holerite (" + R(c.depFgts) + ")" : ""].filter(Boolean).join(" · ");
+        h += `<details class="dg-list" style="margin-top:22px"><summary class="dg-row soma" style="cursor:pointer"><div class="tx"><b>Premissas (editáveis)</b><small>${esc(fonteTxt)}. O que vem do Holerite e do FGTS tem prioridade; os campos abaixo valem quando faltar.</small></div></summary><div style="padding:14px"><div class="two">${inp("Remuneração mensal (R$)", "rem", raw.rem || "", "n")}${inp("Data de admissão", "adm", c.adm, "d")}</div><div class="two">${inp("Simular saída em", "dataDem", c.dataDem, "d")}${inp("Períodos de férias vencidas", "fv", c.fv, "i")}</div><div class="two">${inp("13º já adiantado (R$, vazio = automático)", "adiant13", c.adiant13, "n")}${inp("Valor para fins rescisórios (R$)", "baseResc", raw.baseResc || "", "n")}</div><div class="two">${inp("Mês do valor rescisório", "baseEm", c.baseEm, "m")}${inp("Depósito médio de FGTS por mês (R$)", "depFgts", raw.depFgts || "", "n")}</div><div class="two">${inp("Mês do saque-aniversário (0 = não aderiu)", "aniv", c.aniv, "i")}${inp("TR ao mês (%)", "trM", c.trM, "n")}</div><div class="two">${inp("FGTS liberado para a casa em", "fgtsLib", c.fgtsLib, "d")}<div></div></div></div></details>`;
         return h;
+      }
+      function patrLiqHtml() {
+        const s = S.settings, inv = grand(), fg = fgtsSaldo(), bens = (s.bens || []).filter((b) => +b.valor > 0),
+          tb = bens.reduce((a, b) => a + +b.valor, 0), divs = (s.gDiv || []).concat((s.dManual || []).map((d) => ({ n: d.n, saldo: +d.saldo || 0 }))),
+          td = divs.reduce((a, d) => a + (+d.saldo || 0), 0), cart = (s.gCards || []).reduce((a, c) => a + (+c.saldo || 0), 0),
+          liq = inv + fg + tb - td - cart;
+        if (!inv && !fg && !tb && !td && !cart) return "";
+        const rw = (t, v, cls, sm) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
+        return `<div class="dg-sec">Patrimônio líquido</div><div class="dg-list">${rw("Investimentos", R(inv), "", "Total da carteira")}${fg ? rw("FGTS", R(fg), "", "Preso, só sai nas hipóteses da lei") : ""}${bens.map((b) => rw(esc(b.nome), R(+b.valor), "", b.fonte ? esc(b.fonte) : "Bem")).join("")}${divs.filter((d) => d.saldo > 0).map((d) => rw(esc(d.n), "− " + R(d.saldo), "vneg", "Para quitar hoje (app de contas)")).join("")}${cart ? rw("Cartões (faturas)", "− " + R(cart), "vneg") : ""}<div class="dg-row soma"><div class="tx"><b>Patrimônio líquido</b><small>Tudo o que você tem menos tudo o que deve</small></div><div class="vl ${liq >= 0 ? "vpos" : "vneg"} m">${liq < 0 ? "− " : ""}${R(Math.abs(liq))}</div></div></div>`;
       }
       function vDiag() {
         const d = diagDados(), ins = insights(), nv = d.nota == null ? "Sem dados" : d.nota >= 75 ? "Saudável" : d.nota >= 50 ? "Atenção" : "Crítico";
@@ -2847,6 +2868,7 @@
           <div class="s">Ganhos, gastos, dívidas, reserva, investimentos e o que você tem a receber</div>
           <div class="bar"><i style="width:${d.nota || 0}%"></i></div>
           <div class="row3"><div><span>Renda/mês</span><b class="m">${d.renda ? R0(d.renda) : "—"}</b></div><div><span>Gastos/mês</span><b class="m">${d.gs ? R0(d.gs.total) : "—"}</b></div><div><span>Custo de vida</span><b class="m">${d.cm ? R0(d.cm) : "—"}</b></div></div></div>
+          ${patrLiqHtml()}
           <div class="dg-sec">Pilares</div><div class="dg-grid">${pil}</div>
           <div class="dg-2"><div><div class="dg-sec">Fluxo de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</div><div class="dg-list">${fluxo}</div></div>
           <div><div class="dg-sec">O que fazer agora<span class="r">${ins.filter((x) => x.lv === "alerta").length} alerta(s)</span></div><div class="dg-list">${lista}</div></div></div>
@@ -4223,13 +4245,32 @@
  ${g ? `<label class="ck" style="margin-bottom:12px"><input type="checkbox" class="tg" id="mAu" ${s.custoAuto ? "checked" : ""}>Usar a média do app de contas (${R(g.custo)})</label>` : ""}<button onclick="setV('mE',Math.round(($('mAu')&&$('mAu').checked?${g ? g.custo : 0}:num($('mC').value))*num($('mM').value)))">Meta = custo x meses</button>
  ${sec("Caixa e cotações")}${f("aL", "Valor que costuma ficar disponível (R$)", s.livre)}<label>Chaves da API de cotações (separadas por vírgula)<input id="aT" value="${esc((s.brapiTokens || []).join(","))}"></label>
  ${sec("Conta")}<div class="conta-linha"><div class="note" style="margin:0">${esc($("ctS").textContent || "")}<br><span style="opacity:.8">${esc(($("cta") && $("cta").title) || "")}</span></div><button class="sair-sm" onclick="sairConta()">Sair</button></div>
+ ${sec("Bens (imóveis e veículos)")}<div id="bensL">${bensHtml(s.bens)}</div><div class="ac" style="justify-content:flex-start"><button onclick="bemAdd()">Adicionar bem</button></div><div class="note" style="margin-top:6px">Entram só no patrimônio líquido do Diagnóstico, não no total da carteira. As dívidas (financiamento, FIES) vêm do app de contas. Para tirar um bem, apague o nome e o valor.</div>
  ${sec("Tema")}<div class="ac temaS" style="justify-content:flex-start">${["auto", "light", "dark"].map((t) => `<button class="${temaAtual() === t ? "p" : ""}" onclick="escolherTema('${t}')">${{ auto: "Automático", light: "Claro", dark: "Escuro" }[t]}</button>`).join("")}</div>
  ${sec("Backup")}<div class="ac" style="justify-content:flex-start"><button onclick="exp()">Exportar backup</button><button onclick="$('aF').click()">Importar backup</button>${localStorage.getItem("carteira_bak") ? '<button onclick="restaurar()">Restaurar versão anterior</button>' : ""}<input type="file" id="aF" accept=".json" hidden onchange="imp(this)"></div>
  <div class="ac" style="position:sticky;bottom:-22px;background:var(--card);padding:12px 0 0;margin-top:14px"><button class="p" onclick="saveMetas()">Salvar</button></div>`;
         $("dMt").showModal();
       }
+      // Bens (30/11/2026): imóveis e veículos entram só no patrimônio líquido do Diagnóstico, não no total da carteira.
+      function bensLer() {
+        const out = [];
+        document.querySelectorAll("#bensL .bem").forEach((r) => {
+          const n = r.querySelector(".bn").value.trim(), v = num(r.querySelector(".bv").value);
+          if (n || v) out.push({ id: r.dataset.id || "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nome: n || "Bem", valor: v, fonte: r.dataset.fonte || "" });
+        });
+        return out;
+      }
+      function bensHtml(l) {
+        return (l || []).map((b) => `<div class="bem two" data-id="${esc(b.id || "")}" data-fonte="${esc(b.fonte || "")}" style="align-items:end"><label>Bem<input class="bn" value="${esc(b.nome || "")}"></label><label>Valor (R$)<input class="bv" type="text" inputmode="decimal" autocomplete="off" data-m value="${b.valor || ""}"></label></div>`).join("");
+      }
+      function bemAdd() {
+        const l = bensLer();
+        l.push({ nome: "", valor: 0 });
+        $("bensL").innerHTML = bensHtml(l);
+      }
       function saveMetas() {
         const g = (i) => num($(i).value);
+        if ($("bensL")) S.settings.bens = bensLer();
         Object.assign(S.settings, {
           metaAnual: g("mA"),
           investidoAno: g("mI"),
