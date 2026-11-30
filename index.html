@@ -6128,7 +6128,7 @@
           res.push(`${g.label}: ${g.posicoes.length} ativo(s)${novos.length ? " · " + novos.length + " novo(s)" : ""}${sai.length ? " · sai(em) " + sai.map((x) => x.ticker).join(", ") : ""}`);
           return { g, c, sai };
         });
-        for (const g of p.saldos || []) res.push(`${g.label}: ` + g.itens.map((i) => i.nome + " " + R(i.saldoAtual)).join(", "));
+        for (const g of p.saldos || []) res.push(`${g.label}: ` + g.itens.map((i) => (i.nome || "") + " " + R(i.saldoAtual)).join(", "));
         if (p.fgts) res.push("FGTS: " + p.fgts.nome + " " + R(p.fgts.saldoAtual));
         if (p.bens && p.bens.length) res.push("Bens: " + p.bens.map((b) => b.nome).join(", "));
         if (p.proventos) res.push("Proventos da B3 (últimos 12 meses)");
@@ -6154,13 +6154,16 @@
               pos = { id: uid(), ticker: x.ticker, qtd: 0, precoMedio: 0, precoAtual: x.preco || x.pm, atualizadoEm: null };
               d.positions.push(pos);
             }
-            // o histórico do ativo vira um lançamento com a posição conferida na B3
-            d.history = d.history.filter((h) => h.positionId !== pos.id);
-            d.history.push({ id: uid(), positionId: pos.id, tipo: "compra", qtd: x.qtd, preco: x.pm, data: x.data || hoje });
-            pos.qtd = x.qtd;
-            pos.precoMedio = x.pm;
-            if (x.preco) pos.precoAtual = x.preco;
-            if (x.inst) pos.inst = x.inst;
+            // o histórico do ativo vira um lançamento com a posição conferida (sem pm no arquivo, mantém o preço médio do app)
+            const pm = x.pm != null ? +x.pm : +pos.precoMedio || 0;
+            if (x.qtd != null && (Math.abs(+x.qtd - (+pos.qtd || 0)) > 1e-9 || Math.abs(pm - (+pos.precoMedio || 0)) > 1e-6)) {
+              d.history = d.history.filter((h) => h.positionId !== pos.id);
+              d.history.push({ id: uid(), positionId: pos.id, tipo: "compra", qtd: +x.qtd, preco: pm, data: x.data || hoje });
+              pos.qtd = +x.qtd;
+              pos.precoMedio = pm;
+            }
+            if (x.preco) { pos.precoAtual = x.preco; pos.atualizadoEm = new Date().toISOString(); }
+            if (x.inst && !pos.inst) pos.inst = x.inst;
             if (x.alugadas) pos.alugadas = x.alugadas; else delete pos.alugadas;
             if (x.reserva) pos.reservaTipo = "emergencia";
             for (const k of ["lotes", "cond", "lib", "disp", "cot"]) if (x[k] !== undefined) { if (x[k] === null || x[k] === "") delete pos[k]; else pos[k] = x[k]; }
@@ -6173,14 +6176,17 @@
           const d = (S.data[c.id] = S.data[c.id] || { items: [], moves: [] });
           d.items = d.items || []; d.moves = d.moves || [];
           for (const x of g.itens) {
-            let it = d.items.find((i) => (i.nome || "").toLowerCase() === x.nome.toLowerCase());
+            let it = d.items.find((i) => (x.id && i.id === x.id) || (x.nome && (i.nome || "").toLowerCase() === x.nome.toLowerCase()));
             if (!it) { it = { id: uid(), nome: x.nome, subtitulo: "", saldoAtual: 0, inst: "", pct: 100 }; d.items.push(it); }
             it.saldoAtual = +x.saldoAtual || 0;
             if (x.inst) it.inst = x.inst;
             if (x.subtitulo) it.subtitulo = x.subtitulo;
             // regras: % que conta no total, % resgatável, condição e data de liberação (ex.: parte da empresa no PACK, com carência)
             for (const k of ["pct", "disp", "cond", "lib", "vest", "pack"]) if (x[k] !== undefined) { if (x[k] === null || x[k] === "") delete it[k]; else it[k] = x[k]; }
-            if (x.aplicado != null) {
+            if (x.aportes) {
+              d.moves = d.moves.filter((m) => m.itemId !== it.id);
+              x.aportes.forEach((a) => d.moves.push({ id: uid(), itemId: it.id, tipo: "entrada", valor: +a.valor, data: a.data || hoje }));
+            } else if (x.aplicado != null) {
               d.moves = d.moves.filter((m) => m.itemId !== it.id);
               d.moves.push({ id: uid(), itemId: it.id, tipo: "entrada", valor: +x.aplicado, data: x.desde || hoje });
             }
@@ -6189,7 +6195,7 @@
         if (p.settings) for (const k of ["renda", "aliq", "pgblAporte"]) if (p.settings[k] != null) S.settings[k] = +p.settings[k];
         if (p.fgts) {
           const d = (S.data.fgts = S.data.fgts || { items: [], moves: [] });
-          let it = d.items.find((i) => (i.nome || "").toLowerCase() === p.fgts.nome.toLowerCase());
+          let it = d.items.find((i) => (p.fgts.id && i.id === p.fgts.id) || (i.nome || "").toLowerCase() === p.fgts.nome.toLowerCase());
           if (!it) { it = { id: uid(), nome: p.fgts.nome, subtitulo: "", saldoAtual: 0, inst: p.fgts.inst || "", pct: 100 }; d.items.push(it); }
           it.saldoAtual = +p.fgts.saldoAtual || 0;
           if (p.fgts.totalResc != null) it.totalResc = +p.fgts.totalResc;
