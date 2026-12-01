@@ -3012,12 +3012,22 @@
         return !l ? n : !n ? l : +(n.atualizadoEm || 0) >= +(l.atualizadoEm || 0) ? n : l;
       }
       const mesesAte = (iso) => { const a = new Date(), b = new Date(iso + "T12:00"); return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); };
+      function aporteHist(n) {
+        const rb = S.settings.rentab;
+        if (!rb) return null;
+        const hj = new Date(), lim = new Date(hj.getFullYear(), hj.getMonth() - n + 1, 1).toISOString().slice(0, 7), ate = (rb.ate || "").slice(0, 7);
+        let t = 0, k = 0;
+        ["rv", "td"].forEach((g) => Object.entries((rb[g] && rb[g].a) || {}).forEach(([dt, v]) => { if (dt.slice(0, 7) >= lim) { t += -v; k++; } }));
+        return k ? t / n : null;
+      }
       function lpDados(d) {
         const c = lpS(), h = holUlt(), gs = d.gs;
         // Dinheiro que sai do bolso: o menor entre a sobra típica do Contas e o que foi realmente investido no ano (média mensal).
         // A sobra do Contas não enxerga Pix e dinheiro; o investido real é o que de fato aconteceu.
-        const st = gs && gs.sobraTip > 0 ? gs.sobraTip : 0, inv12 = +S.settings.investidoAno > 0 ? +S.settings.investidoAno / (new Date().getMonth() + 1) : 0;
-        const sobra = inv12 > 0 && st > 0 ? Math.min(st, inv12) : inv12 || st;
+        // Preferência: média dos últimos 36 meses de compras líquidas (ações, FIIs, Tesouro) do extrato da B3 + PGBL do ano ÷ 12.
+        // Sem o histórico, cai no investido do ano e, por último, na sobra típica do Contas.
+        const hist = aporteHist(36), st = gs && gs.sobraTip > 0 ? gs.sobraTip : 0, inv12 = +S.settings.investidoAno > 0 ? +S.settings.investidoAno / (new Date().getMonth() + 1) : 0;
+        const sobra = hist != null ? hist + (+S.settings.pgblAporte || 0) / 12 : inv12 > 0 && st > 0 ? Math.min(st, inv12) : inv12 || st;
         // PACK: sua parte + só a fatia da empresa que já é sua (carência); FGTS: 8% da remuneração
         const pk = packInf(), pcv = pk ? pk.pc / 100 : 1;
         const pbase = h && +h.pack > 0 ? +h.pack : pk && h && +h.salarioBase > 4736 ? (+h.salarioBase - 4736) * 0.09 : 0;
@@ -3052,7 +3062,7 @@
       function lpHtml(d, L) {
         if (!(L.base > 0)) return "";
         const c = L.c, rw = (t, v, sm, cls, bar) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}${bar != null ? `<div class="bar g" style="margin-top:6px"><i style="width:${Math.min(100, bar)}%"></i></div>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
-        const comp = [L.sobra ? "do bolso " + R0(L.sobra) : "", L.pack ? "PACK " + R0(L.pack) : "", L.fg ? "FGTS " + R0(L.fg) : ""].filter(Boolean).join(" + ");
+        const comp = [L.sobra ? "do bolso " + R0(L.sobra) + " (média real de 3 anos)" : "", L.pack ? "PACK " + R0(L.pack) : "", L.fg ? "FGTS " + R0(L.fg) : ""].filter(Boolean).join(" + ");
         const mA = lpSim(L, {}), mB = lpSim(L, { mes: 1000 }), mC = lpSim(L, { ano: 10000 });
         const pm = (L.base / c.meta) * 100;
         const esq = `<div><div class="dg-sec">Meta de ${R0(c.meta).replace(",00", "")}<span class="r">valores de hoje</span></div><div class="dg-list">` +
@@ -4564,7 +4574,7 @@
  ${sec("Renda e PGBL")}${bar(a.pg, lim, "g")}<div class="two" style="margin-top:12px">${f("mR", "Renda bruta anual (R$)", s.renda, 1000)}${f("mL", "Alíquota marginal (%)", s.aliq, 0.5)}</div>${f("mP", "Aportado em PGBL no ano (R$)", s.pgblAporte)}
  ${sec("Reserva e proteção")}${bar(rs.at, rs.meta)}<div class="two" style="margin-top:12px">${f("mE", "Meta da reserva (R$)", rs.meta)}${f("mC", "Custo mensal de vida (R$)", s.custoMensal)}</div><div class="two">${f("mM", "Meses desejados de reserva", s.mesesReserva, 1)}${f("mS", "Valor rescisório do contrato (R$)", s.rescisao)}</div>
  ${g ? `<label class="ck" style="margin-bottom:12px"><input type="checkbox" class="tg" id="mAu" ${s.custoAuto ? "checked" : ""}>Usar a média do app de contas (${R(g.custo)})</label>` : ""}<button onclick="setV('mE',Math.round(($('mAu')&&$('mAu').checked?${g ? g.custo : 0}:num($('mC').value))*num($('mM').value)))">Meta = custo x meses</button>
- ${sec("Longo prazo")}<div class="two">${f("mLM", "Meta de patrimônio (R$)", lpS().meta)}${f("mLA", "Aporte mensal (R$)", lpS().aporte || "")}</div><div class="two">${f("mLR", "Rendimento acima da inflação (% ao ano)", lpS().rr, 0.5)}${f("mLW", "Retirada na independência (% ao ano)", lpS().ret, 0.5)}</div><div class="note" style="margin:-4px 0 10px">Conta investimentos e FGTS, em valores de hoje. Aporte vazio usa o que você realmente investiu no ano (média por mês, limitada à sobra do Contas) + PACK + FGTS do Holerite. Se o seu aporte do dia a dia for outro, digite aqui. A regra mais usada é retirar 4% ao ano.</div>
+ ${sec("Longo prazo")}<div class="two">${f("mLM", "Meta de patrimônio (R$)", lpS().meta)}${f("mLA", "Aporte mensal (R$)", lpS().aporte || "")}</div><div class="two">${f("mLR", "Rendimento acima da inflação (% ao ano)", lpS().rr, 0.5)}${f("mLW", "Retirada na independência (% ao ano)", lpS().ret, 0.5)}</div><div class="note" style="margin:-4px 0 10px">Conta investimentos e FGTS, em valores de hoje. Aporte vazio usa a média real dos últimos 36 meses (compras líquidas na B3 e Tesouro + PGBL do ano ÷ 12) + PACK + FGTS do Holerite. Se o seu aporte do dia a dia for outro, digite aqui. A regra mais usada é retirar 4% ao ano.</div>
  ${sec("Caixa e cotações")}${f("aL", "Valor que costuma ficar disponível (R$)", s.livre)}<label>Chaves da API de cotações (separadas por vírgula)<input id="aT" value="${esc((s.brapiTokens || []).join(","))}"></label>
  ${sec("Conta")}<div class="conta-linha"><div class="note" style="margin:0">${esc($("ctS").textContent || "")}<br><span style="opacity:.8">${esc(($("cta") && $("cta").title) || "")}</span></div><button class="sair-sm" onclick="sairConta()">Sair</button></div>
  ${sec("Bens (imóveis e veículos)")}<div id="bensL">${bensHtml(s.bens)}</div><div class="ac" style="justify-content:flex-start"><button onclick="bemAdd()">Adicionar bem</button></div><div class="note" style="margin-top:6px">Entram só no patrimônio líquido do Diagnóstico, não no total da carteira. As dívidas (financiamento, FIES) vêm do app de contas. Para tirar um bem, apague o nome e o valor.</div>
