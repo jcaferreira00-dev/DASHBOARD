@@ -3000,8 +3000,148 @@
           ult.map((k) => `<div class="dg-row"><div class="tx"><b>${fm(k)}</b><div class="bar g" style="margin-top:6px"><i style="width:${mx ? ((+pv.mes[k] || 0) / mx) * 100 : 0}%"></i></div></div><div class="vl m" style="min-width:104px;text-align:right">${R(+pv.mes[k] || 0)}</div></div>`).join("") +
           `</div></div>`;
       }
+      /* ---------- Longo prazo (30/11/2026): meta de patrimônio, independência financeira e dicas ----------
+         Tudo em valores de hoje: rendimento acima da inflação (S.settings.lp.rr) e aporte corrigido pela inflação.
+         Base = investimentos + FGTS (o que pode virar renda; a casa não entra). Aporte automático = sobra de um mês típico do Contas (mediana)
+         + PACK do mês (participante + 150% da empresa, do Holerite) + depósito do FGTS (8% da remuneração).
+         Lotes do ILP entram na data de liberação; parcela de dívida que termina vira aporte e sai do custo de vida. */
+      const LP_DEF = { meta: 1000000, rr: 4, ret: 4, aporte: 0 };
+      const lpS = () => Object.assign({}, LP_DEF, S.settings.lp || {});
+      function holUlt() {
+        const l = holLocal(), n = HOL;
+        return !l ? n : !n ? l : +(n.atualizadoEm || 0) >= +(l.atualizadoEm || 0) ? n : l;
+      }
+      const mesesAte = (iso) => { const a = new Date(), b = new Date(iso + "T12:00"); return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); };
+      function lpDados(d) {
+        const c = lpS(), h = holUlt(), gs = d.gs;
+        const sobra = gs && gs.sobraTip > 0 ? gs.sobraTip : 0;
+        // resumo antigo do Holerite sem o campo "pack": mesma regra do Holerite (9% do que passa da unidade de referência)
+        const pack = h && +h.pack > 0 ? +h.pack * 2.5 : packInf() && h && +h.salarioBase > 4736 ? (+h.salarioBase - 4736) * 0.09 * 2.5 : 0;
+        const fg = h && +h.remuneracao > 0 ? +h.remuneracao * 0.08 : h && +h.fgts > 0 ? +h.fgts : 0;
+        const auto = sobra + pack + fg, ap = +c.aporte > 0 ? +c.aporte : auto;
+        const divs = (S.settings.gDiv || []).filter((x) => x.parc > 0 && x.prazo > 0).map((x) => ({ n: x.n, p: x.parc + (+x.encargos || 0), fim: x.prazo }));
+        const lotes = ((ilpInf() || {}).fut || []).map((l) => ({ m: Math.max(1, mesesAte(l.lib)), v: l.v }));
+        return { c, sobra, pack, fg, auto, ap, base: grand() + fgtsSaldo(), divs, lotes, cm: d.cm || 0 };
+      }
+      // custo de vida no mês m: sem as parcelas de dívidas que já terminaram
+      const lpCusto = (L, m) => Math.max(L.cm * 0.5, L.cm - L.divs.filter((x) => x.fim < m).reduce((a, x) => a + x.p, 0));
+      const lpAlvoIF = (L, m) => (lpCusto(L, m) * 12) / (L.c.ret / 100);
+      function lpSim(L, o) {
+        const i = Math.pow(1 + L.c.rr / 100, 1 / 12) - 1, m0 = new Date().getMonth();
+        let P = L.base;
+        for (let m = 1; m <= 720; m++) {
+          P = P * (1 + i) + L.ap + (o.mes || 0) + L.divs.filter((x) => x.fim < m).reduce((a, x) => a + x.p, 0);
+          if (o.ano && (m0 + m) % 12 === 11) P += o.ano;
+          L.lotes.forEach((l) => { if (l.m === m) P += l.v; });
+          if (P >= (o.iF ? lpAlvoIF(L, m) : L.c.meta)) return m;
+        }
+        return null;
+      }
+      const lpQdo = (m) => (m == null ? "—" : mesAno(addM(new Date(), m)));
+      const lpDur = (m) => {
+        if (m == null) return "Mais de 60 anos neste ritmo";
+        const a = Math.floor(m / 12), r = m % 12;
+        return "Em " + [a ? a + (a > 1 ? " anos" : " ano") : "", r ? r + (r > 1 ? " meses" : " mês") : ""].filter(Boolean).join(" e ");
+      };
+      const lpGanho = (m0, m1) => (m0 == null || m1 == null ? "" : m0 - m1 > 0 ? N(m0 - m1, 0) + (m0 - m1 > 1 ? " meses antes" : " mês antes") : "Mesma data");
+      function lpHtml(d, L) {
+        if (!(L.base > 0)) return "";
+        const c = L.c, rw = (t, v, sm, cls, bar) => `<div class="dg-row"><div class="tx"><b>${t}</b>${sm ? `<small>${sm}</small>` : ""}${bar != null ? `<div class="bar g" style="margin-top:6px"><i style="width:${Math.min(100, bar)}%"></i></div>` : ""}</div><div class="vl ${cls || ""} m">${v}</div></div>`;
+        const comp = [L.sobra ? "sobra típica " + R0(L.sobra) : "", L.pack ? "PACK " + R0(L.pack) : "", L.fg ? "FGTS " + R0(L.fg) : ""].filter(Boolean).join(" + ");
+        const mA = lpSim(L, {}), mB = lpSim(L, { mes: 1000 }), mC = lpSim(L, { ano: 10000 });
+        const pm = (L.base / c.meta) * 100;
+        const esq = `<div><div class="dg-sec">Meta de ${R0(c.meta).replace(",00", "")}<span class="r">valores de hoje</span></div><div class="dg-list">` +
+          rw("Hoje", R0(L.base), pm >= 100 ? "Meta atingida" : N(pm, 1) + "% da meta · faltam " + R0(c.meta - L.base), "", pm) +
+          rw("Aporte por mês", R0(L.ap), +c.aporte > 0 ? "Valor definido em Metas e perfil" : comp || "Sem sobra no Contas; defina em Metas e perfil") +
+          rw("No ritmo atual", lpQdo(mA), lpDur(mA) + " · " + N(c.rr, 1) + "% ao ano acima da inflação") +
+          rw("Com R$ 1.000 a mais por mês", lpQdo(mB), lpGanho(mA, mB)) +
+          rw("Com R$ 10 mil por ano dos extras", lpQdo(mC), (lpGanho(mA, mC) ? lpGanho(mA, mC) + " · " : "") + "13º, PLR ou férias investidos em dezembro") +
+          `</div></div>`;
+        let dir;
+        if (L.cm > 0) {
+          const iA = lpSim(L, { iF: 1 }), iB = lpSim(L, { iF: 1, mes: 1000 });
+          const mi = iA == null ? 720 : iA, cu = lpCusto(L, mi), alvo = lpAlvoIF(L, mi), sem = L.cm - cu, pc = (L.base / alvo) * 100;
+          const pv = S.settings.proventos, pvm = pv && pv.mes ? Object.keys(pv.mes).sort().slice(-12).reduce((a, k) => a + (+pv.mes[k] || 0), 0) / 12 : 0;
+          dir = `<div><div class="dg-sec">Independência financeira<span class="r">retirada de ${N(c.ret, 1)}% ao ano</span></div><div class="dg-list">` +
+            rw("Custo de vida a manter", R0(cu), sem > 1 ? "Hoje " + R0(L.cm) + "; sem as parcelas que terminam antes (" + R0(sem) + ")" : "Média do custo de vida, por mês") +
+            rw("Patrimônio necessário", R0(alvo), "Custo de 12 meses ÷ " + N(c.ret, 1) + "% de retirada por ano") +
+            rw("Você já tem", N(pc, 1) + "%", R0(L.base) + (pvm ? " · proventos cobrem " + N((pvm / L.cm) * 100, 0) + "% do custo" : ""), "", pc) +
+            rw("No ritmo atual", lpQdo(iA), lpDur(iA)) +
+            rw("Com R$ 1.000 a mais por mês", lpQdo(iB), lpGanho(iA, iB)) +
+            `</div></div>`;
+        } else dir = `<div><div class="dg-sec">Independência financeira</div><div class="dg-list">${rw("Falta o custo de vida", "—", "Conecte o app de contas ou informe o custo em Metas e perfil")}</div></div>`;
+        return `<div class="dg-2">${esq}${dir}</div>`;
+      }
+      // Dicas: o que mais sobe a nota e o que mais aproxima as metas, com o efeito de cada uma
+      function dicasHtml(d, L) {
+        const out = [], s = S.settings, val = d.P.filter((p) => !p.nd), pw = val.reduce((a, p) => a + p.w, 0) || 1;
+        const pts = (p) => Math.round(((100 - p.sc) * p.w) / pw);
+        const pil = (k) => val.find((p) => p.k === k);
+        const cdi = +s.taxas.cdi || 0, liq = cdi * 0.85;
+        const trA = (Math.pow(1 + (+((s.cen || {}).trM ?? 0.17)) / 100, 12) - 1) * 100;
+        const cd = typeof casaDiv === "function" ? casaDiv() : null;
+        const taxa = (x) => { const j = x.juros != null ? +x.juros : null; if (j == null) return null; return cd && x.id === cd.id ? ((1 + j / 100) * (1 + trA / 100) - 1) * 100 : j; };
+        // 1. sobra
+        const ps = pil("Sobra do mês");
+        if (ps && ps.sc < 100 && d.gs && d.gs.renda > 0) {
+          const f = d.gs.renda * 0.2 - d.gs.sobra;
+          if (f > 0) out.push({ o: pts(ps), t: "Sobrar 20% da renda", s: "Faltam " + R0(f) + " por mês para a nota máxima nesse pilar. Comece pelo que sai sem registro.", v: "+" + pts(ps) + " pts", c: "vpos" });
+        }
+        // 2. gasto sem registro
+        const gs = d.gs;
+        if (gs && gs.sr > 100 && L) {
+          const m0 = lpSim(L, {}), m1 = lpSim(L, { mes: gs.sr / 2 });
+          out.push({ o: 9, t: "Pôr nome no gasto sem registro", s: R0(gs.sr) + " por mês saem sem registro (Pix, dinheiro, fatura adiantada). Lançar no Contas mostra onde cortar; investir metade disso antecipa o milhão.", v: m0 != null && m1 != null && m0 > m1 ? "−" + (m0 - m1) + " meses" : R0(gs.sr / 2) + "/mês", c: "vpos" });
+        }
+        // 3. reserva
+        const pr = pil("Reserva"), rs = reserva(), mm = s.mesesReserva || 6;
+        if (pr && pr.sc < 100 && d.cm > 0) {
+          const f = d.cm * mm - rs.at;
+          if (f > 0) out.push({ o: pts(pr), t: "Completar " + mm + " meses de reserva", s: "Faltam " + R0(f) + ". Tesouro Selic ou CDB com liquidez diária; é o que deixa você não vender ações na baixa.", v: "+" + pts(pr) + " pts", c: "vpos" });
+        }
+        // 4. dívidas: antecipar só a que custa mais que o investimento rende líquido
+        const dv = (s.gDiv || []).filter((x) => x.saldo > 0 && taxa(x) != null);
+        if (dv.length && liq > 0) {
+          const bar = dv.filter((x) => taxa(x) < liq), car = dv.filter((x) => taxa(x) >= liq);
+          if (car.length) {
+            const x = car.sort((a, b) => taxa(b) - taxa(a))[0];
+            out.push({ o: 8, t: "Antecipar " + x.n, s: "Custa " + N(taxa(x), 1) + "% ao ano, mais que o CDI líquido (" + N(liq, 1) + "%). Cada real antecipado rende essa taxa sem risco.", v: R0((x.saldo * (taxa(x) - liq)) / 100) + "/ano", c: "vpos" });
+          } else if (bar.length) {
+            const g = bar.reduce((a, x) => a + (x.saldo * (liq - taxa(x))) / 100, 0);
+            const ce = cd && bar.find((x) => x.id === cd.id) && typeof cenCasa === "function" ? cenCasa(cenS()) : null;
+            out.push({ o: 7, t: "Não antecipar " + bar.map((x) => x.n).join(" nem "), s: bar.map((x) => x.n + " " + N(taxa(x), 1) + "%").join(", ") + " ao ano custam menos que o CDI líquido (" + N(liq, 1) + "%). Investir a diferença rende mais." + (ce ? " Nos Cenários, a melhor opção para a casa é “" + ce.best.n + "”." : ""), v: "+" + R0(g) + "/ano", c: "vpos" });
+          }
+        }
+        // 5. meta de aportes do ano
+        const pi = pil("Investimentos");
+        if (pi && pi.sc < 100 && s.metaAnual > 0) {
+          const f = s.metaAnual - aportes().t;
+          if (f > 0) out.push({ o: pts(pi), t: "Fechar a meta de aportes do ano", s: "Faltam " + R0(f) + " para " + R0(s.metaAnual) + ".", v: "+" + pts(pi) + " pts", c: "vpos" });
+        }
+        // 6. PACK: cada ano a mais libera +10% da parte da empresa
+        const pk = packInf();
+        if (pk && pk.emp > 0 && pk.pc < 100) {
+          const it = ((S.data.previdencia && S.data.previdencia.items) || []).find((i) => i.pack === "empresa" && i.vest);
+          const fim = it ? new Date(new Date(it.vest.inicio + "T12:00").getFullYear() + (it.vest.ate || 10), new Date(it.vest.inicio + "T12:00").getMonth(), 1, 12) : null;
+          out.push({ o: 6, t: "Carência do PACK", s: "Hoje " + N(pk.pc, 0) + "% da parte da empresa é sua (" + R0(pk.adq) + " de " + R0(pk.emp) + "). Cada ano a mais na empresa libera mais 10%" + (fim ? "; 100% em " + mesAno(fim) : "") + ". Pese isso antes de qualquer troca de emprego.", v: "+" + R0(pk.emp * 0.1) + "/ano", c: "vpos" });
+        }
+        // 7. concentração no empregador (ações da mesma empresa do salário)
+        const g = grand();
+        if (g > 0) {
+          const kl = Object.values(S.data).flatMap((x) => (x && x.positions) || []).filter((p) => /^KLBN/i.test(p.ticker || ""));
+          const v = kl.reduce((a, p) => a + (p.lotes ? lotesInf(p).lib : +p.qtd || 0) * (p.precoAtual || 0), 0);
+          if (v / g > 0.1) out.push({ o: 5, t: "Diminuir o peso da Klabin", s: N((v / g) * 100, 0) + "% dos investimentos estão na mesma empresa que paga o salário. Os aportes novos rendem menos risco em outros ativos.", v: N((v / g) * 100, 0) + "%", c: "vneg" });
+        }
+        // 8. A Receber em atraso
+        const pa = pil("A receber");
+        if (pa && pa.sc < 100 && d.fi && d.fi.atrD > 0) out.push({ o: pts(pa), t: "Cobrar o que está atrasado", s: R0(d.fi.atrD) + " em atraso no A Receber.", v: "+" + pts(pa) + " pts", c: "vpos" });
+        if (!out.length) return "";
+        out.sort((a, b) => b.o - a.o);
+        return `<div class="dg-sec">Dicas para melhorar<span class="r">efeito de cada uma</span></div><div class="dg-list">` +
+          out.slice(0, 6).map((x) => `<div class="dg-row"><i class="dot ${x.c === "vneg" ? "alerta" : "ok"}"></i><div class="tx"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div><div class="vl ${x.c} m">${esc(x.v)}</div></div>`).join("") + `</div>`;
+      }
       function vDiag() {
-        const d = diagDados(), ins = insights(), nv = d.nota == null ? "Sem dados" : d.nota >= 75 ? "Saudável" : d.nota >= 50 ? "Atenção" : "Crítico";
+        const d = diagDados(), ins = insights(), LP = lpDados(d), nv = d.nota == null ? "Sem dados" : d.nota >= 75 ? "Saudável" : d.nota >= 50 ? "Atenção" : "Crítico";
         const cl = (p) => (p.nd ? "nd" : p.sc >= 75 ? "ok" : p.sc >= 45 ? "at" : "cr");
         const pil = d.P.map((p) => `<div class="dg-p ${cl(p)}"><div class="l"><i></i>${esc(p.k)}</div><div class="v m">${esc(p.v)}</div>${p.nd ? "" : `<div class="b"><i style="width:${p.sc}%"></i></div>`}<div class="s">${esc(p.s)}</div></div>`).join("");
         // fluxo do mês
@@ -3041,9 +3181,11 @@
           <div class="bar"><i style="width:${d.nota || 0}%"></i></div>
           <div class="row3"><div><span>Renda/mês</span><b class="m">${d.renda ? R0(d.renda) : "—"}</b></div><div><span>Gastos/mês</span><b class="m">${d.gs ? R0(d.gs.total) : "—"}</b></div><div><span>Custo de vida</span><b class="m">${d.cm ? R0(d.cm) : "—"}</b></div></div></div>
           ${patrLiqHtml()}
+          ${lpHtml(d, LP)}
           ${rendaPassivaHtml(d)}
           ${rentabHtml()}
           <div class="dg-sec">Pilares</div><div class="dg-grid">${pil}</div>
+          ${dicasHtml(d, LP)}
           <div class="dg-2"><div><div class="dg-sec">Fluxo de ${new Date().toLocaleDateString("pt-BR", { month: "long" })}</div><div class="dg-list">${fluxo}</div></div>
           <div><div class="dg-sec">O que fazer agora<span class="r">${ins.filter((x) => x.lv === "alerta").length} alerta(s)</span></div><div class="dg-list">${lista}</div></div></div>
           <p class="dg-fonte">Fontes: ${esc(fontes.join(" · "))}</p>`;
@@ -4417,6 +4559,7 @@
  ${sec("Renda e PGBL")}${bar(a.pg, lim, "g")}<div class="two" style="margin-top:12px">${f("mR", "Renda bruta anual (R$)", s.renda, 1000)}${f("mL", "Alíquota marginal (%)", s.aliq, 0.5)}</div>${f("mP", "Aportado em PGBL no ano (R$)", s.pgblAporte)}
  ${sec("Reserva e proteção")}${bar(rs.at, rs.meta)}<div class="two" style="margin-top:12px">${f("mE", "Meta da reserva (R$)", rs.meta)}${f("mC", "Custo mensal de vida (R$)", s.custoMensal)}</div><div class="two">${f("mM", "Meses desejados de reserva", s.mesesReserva, 1)}${f("mS", "Valor rescisório do contrato (R$)", s.rescisao)}</div>
  ${g ? `<label class="ck" style="margin-bottom:12px"><input type="checkbox" class="tg" id="mAu" ${s.custoAuto ? "checked" : ""}>Usar a média do app de contas (${R(g.custo)})</label>` : ""}<button onclick="setV('mE',Math.round(($('mAu')&&$('mAu').checked?${g ? g.custo : 0}:num($('mC').value))*num($('mM').value)))">Meta = custo x meses</button>
+ ${sec("Longo prazo")}<div class="two">${f("mLM", "Meta de patrimônio (R$)", lpS().meta)}${f("mLA", "Aporte mensal (R$)", lpS().aporte || "")}</div><div class="two">${f("mLR", "Rendimento acima da inflação (% ao ano)", lpS().rr, 0.5)}${f("mLW", "Retirada na independência (% ao ano)", lpS().ret, 0.5)}</div><div class="note" style="margin:-4px 0 10px">Conta investimentos e FGTS, em valores de hoje. Aporte vazio usa a sobra de um mês típico do Contas (sem férias, 13º e PLR) + PACK + FGTS do Holerite. A regra mais usada é retirar 4% ao ano.</div>
  ${sec("Caixa e cotações")}${f("aL", "Valor que costuma ficar disponível (R$)", s.livre)}<label>Chaves da API de cotações (separadas por vírgula)<input id="aT" value="${esc((s.brapiTokens || []).join(","))}"></label>
  ${sec("Conta")}<div class="conta-linha"><div class="note" style="margin:0">${esc($("ctS").textContent || "")}<br><span style="opacity:.8">${esc(($("cta") && $("cta").title) || "")}</span></div><button class="sair-sm" onclick="sairConta()">Sair</button></div>
  ${sec("Bens (imóveis e veículos)")}<div id="bensL">${bensHtml(s.bens)}</div><div class="ac" style="justify-content:flex-start"><button onclick="bemAdd()">Adicionar bem</button></div><div class="note" style="margin-top:6px">Entram só no patrimônio líquido do Diagnóstico, não no total da carteira. As dívidas (financiamento, FIES) vêm do app de contas. Para tirar um bem, apague o nome e o valor.</div>
@@ -4457,6 +4600,7 @@
           rescisao: g("mS"),
           custoAuto: $("mAu") ? $("mAu").checked : false,
           livre: g("aL"),
+          lp: { meta: g("mLM") || LP_DEF.meta, aporte: g("mLA") || 0, rr: g("mLR") || LP_DEF.rr, ret: g("mLW") || LP_DEF.ret },
           brapiTokens: $("aT")
             .value.split(",")
             .map((x) => x.trim())
@@ -5971,6 +6115,8 @@
           total: av(tt),
           renda: av(rr),
           sobra: av(rr) - av(tt) - sr,
+          // mês típico (mediana): férias, 13º e PLR não puxam a média para cima (usado nas metas de longo prazo)
+          sobraTip: md(rr.map((r, j) => r - tt[j])) - sr,
           cats,
           trend: u.length >= 4 ? av(vi.slice(-hf)) / (av(vi.slice(0, hf)) || 1) - 1 : 0,
         };

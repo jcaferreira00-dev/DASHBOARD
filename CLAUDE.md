@@ -11,7 +11,7 @@
 - Se a leitura do app de contas der "sem permissão", é regra do Firestore: a regra de `gastosmensais_usuarios/{uid}` precisa permitir leitura para o mesmo usuário logado.
 
 ## Publicação
-- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v40) quando mudar o código.
+- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v41) quando mudar o código.
 - Ao pedir mudança, incluir só o que foi pedido: não substituir nem esconder cálculos e informações que já existiam.
 - Visual: tudo com o mesmo alinhamento e blocos simétricos. Em dúvida, mostrar prévia antes de publicar.
 
@@ -31,3 +31,9 @@
 - Pacote (30/11/2026, 2ª versão): posições sem `pm` mantêm o preço médio do app; o histórico só é trocado se quantidade ou preço médio mudarem; `inst` só é preenchida se estiver vazia; itens de saldo e FGTS casam primeiro por `id`; `aportes: [{valor, data}]` troca os aportes do item. Assim o pacote leva só as diferenças e não duplica nada.
 - Fechamento do mês (30/11/2026): o Contas guarda em `gastos[mês].fechamento` {saldoIni?, saldoFim, investido, itens?, origem}. `resumir` calcula `gHist[mês].nr` = renda − despesas − investido − (saldoFim − saldoIni, ou saldoFim do mês anterior). `gStats` soma a média de `nr` (meses fechados, só se positiva) ao custo de vida (`custo` = lançado + `sr`; `lancado` separado) e o Diagnóstico mostra a linha no fluxo do mês.
 - Rentabilidade real (30/11/2026, Diagnóstico, `rentabHtml`): TIR com as datas de cada compra, venda e provento x CDI nas mesmas datas, para Ações+FIIs (`rv`) e Tesouro/renda fixa (`td`). Fluxos históricos em `S.settings.rentab` = {ate, fonte, rv:{a,p}, td:{a,p}} (mapas data → valor; sem listas dentro de listas por causa do Firestore), vindos do extrato da B3 pelo pacote. Depois de `ate`, entram os lançamentos do app (history/moves); os criados pelo pacote têm `aj: 1` e não contam. CDI mês a mês da série 4391 do BC em `S.settings.cdiM` (recarrega a cada 5 dias); sem internet usa `CDI_ANO`. Valor final: posições BRL sem `lotes` (ILP fora) e saldos das categorias de renda fixa.
+
+## Longo prazo (30/11/2026)
+- Diagnóstico: "Meta de R$ 1.000.000" e "Independência financeira" lado a lado (5 linhas cada, simétricas) e "Dicas para melhorar" depois dos pilares.
+- Premissas em `S.settings.lp` {meta, aporte, rr, ret} (Metas e perfil › Longo prazo). Tudo em valores de hoje (rr = rendimento acima da inflação).
+- Base = `grand()` + `fgtsSaldo()`. Aporte automático = `gStats().sobraTip` (mediana do mês, sem extras) + PACK (`resumo.pack` do Holerite × 2,5) + FGTS (8% da remuneração).
+- `lpSim` simula mês a mês: lotes do ILP entram na liberação; parcela de dívida que termina (gDiv.prazo) vira aporte e sai do custo de vida.
