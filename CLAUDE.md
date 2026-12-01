@@ -11,7 +11,7 @@
 - Se a leitura do app de contas der "sem permissão", é regra do Firestore: a regra de `gastosmensais_usuarios/{uid}` precisa permitir leitura para o mesmo usuário logado.
 
 ## Publicação
-- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v41) quando mudar o código.
+- Sempre subir o número do cache em `sw.js` (`carteira-vN`, hoje v42) quando mudar o código.
 - Ao pedir mudança, incluir só o que foi pedido: não substituir nem esconder cálculos e informações que já existiam.
 - Visual: tudo com o mesmo alinhamento e blocos simétricos. Em dúvida, mostrar prévia antes de publicar.
 
@@ -35,5 +35,5 @@
 ## Longo prazo (30/11/2026)
 - Diagnóstico: "Meta de R$ 1.000.000" e "Independência financeira" lado a lado (5 linhas cada, simétricas) e "Dicas para melhorar" depois dos pilares.
 - Premissas em `S.settings.lp` {meta, aporte, rr, ret} (Metas e perfil › Longo prazo). Tudo em valores de hoje (rr = rendimento acima da inflação).
-- Base = `grand()` + `fgtsSaldo()`. Aporte automático = `gStats().sobraTip` (mediana do mês, sem extras) + PACK (`resumo.pack` do Holerite × 2,5) + FGTS (8% da remuneração).
+- Base = `grand()` + `fgtsSaldo()`. Aporte automático = menor entre `gStats().sobraTip` e investidoAno÷meses (o Contas não vê Pix/dinheiro) + PACK (`resumo.pack` do Holerite × 2,5) + FGTS (8% da remuneração).
 - `lpSim` simula mês a mês: lotes do ILP entram na liberação; parcela de dívida que termina (gDiv.prazo) vira aporte e sai do custo de vida.
