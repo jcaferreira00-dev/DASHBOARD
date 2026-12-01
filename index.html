@@ -1702,6 +1702,7 @@
     </dialog>
 
     <script type="module" src="cloud-sync.js?v=9"></script>
+    <script type="module" src="caixa.js?v=1"></script>
     <script>
       /*
        * ÍNDICE DO CÓDIGO (procure pelo título: "/* ---------- Título")
@@ -6245,7 +6246,7 @@
         if (p.cen) fz.push("premissas dos Cenários");
         if (p.settings) fz.push("renda anual e PGBL do ano");
         const ok = await confirmar("Importar dados do Patrimônio?", res.join("\n") + (fz.length ? "\nE " + fz.join(", ") + "." : "") + "\nO resto (metas, chaves de cotação, outras categorias) continua como está.", "Importar", false);
-        if (!ok) return;
+        if (!ok) return false;
         for (const { g, c: c0, sai } of grupos) {
           let c = c0;
           if (!c) {
@@ -6322,10 +6323,24 @@
         if (p.cen) S.settings.cen = Object.assign({}, S.settings.cen || {}, p.cen);
         if (p.proventos) S.settings.proventos = p.proventos;
         if (p.rentab) S.settings.rentab = p.rentab;
-        $("dMt").close();
+        if ($("dMt").open) $("dMt").close();
         await save();
         avisar("Dados importados. Atualizando cotações…");
         atualizar();
+        return true;
+      }
+      /* Pacote enviado pelo Nexo: a parte do Patrimônio fica em pacotes_usuarios/{uid}.patrimonio (caixa.js) */
+      let caixaFeita = false;
+      async function aplicarCaixa() {
+        if (caixaFeita) return;
+        caixaFeita = true;
+        try {
+          if (!window.Caixa) await new Promise((r) => { window.addEventListener("caixa-pronta", r, { once: true }); setTimeout(r, 4000); });
+          if (!window.Caixa) return;
+          const p = await window.Caixa.ler("patrimonio");
+          if (!p) return;
+          if (await aplicarPacotePat(Object.assign({ tipo: "pacote-patrimonio" }, p.dados))) await window.Caixa.marcar("patrimonio");
+        } catch (e) { console.warn("Caixa de entrada:", e); }
       }
       /* ---------- Web: taxas e cotações ---------- */
       async function bcb(s) {
@@ -6625,6 +6640,7 @@
             }
             render();
             atualizarGastos(true);
+            if (nuvemOk) aplicarCaixa();   // pacote do Nexo, depois de ter os dados da nuvem
             CloudSync.ouvirMudancas(u.uid, (d) => {
               nuvemOk = true;
               remote(d);
