@@ -6018,9 +6018,14 @@
         s.gCart = (st.cartoes || []).reduce((a, x) => a + (+x.saldo || 0), 0);
         s.gAt = Date.now();
         Object.assign(s, lerContas(st));
+        // "Empresa (MEI)": gasto do negócio pago do bolso; fica fora do custo de vida (uma vez, o usuário pode voltar a incluir)
+        if (!s.gExclMei && Object.values(h).some((x) => x.c["Empresa (MEI)"])) {
+          s.gExclMei = 1;
+          if (Array.isArray(s.gExcl) && !s.gExcl.includes("Empresa (MEI)")) s.gExcl.push("Empresa (MEI)");
+        }
         if (first) {
           s.gExcl = [...new Set(Object.values(h).flatMap((x) => Object.keys(x.c)))].filter((n) =>
-            /terren|invest|poupan/i.test(n),
+            /terren|invest|poupan|empresa/i.test(n),
           );
           s.gJan = 6;
           if (!s.custoMensal) s.custoAuto = true;
