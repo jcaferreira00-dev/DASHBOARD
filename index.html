@@ -6410,7 +6410,7 @@
         if (p.proventos) res.push("Proventos da B3 (últimos 12 meses)");
         if (p.rentab) res.push("Datas de compras, vendas e proventos (rentabilidade real)");
         if (p.cen) fz.push("premissas dos Cenários");
-        if (p.settings) fz.push("renda anual e PGBL do ano");
+        if (p.settings) fz.push("renda anual e PGBL do ano" + (p.settings.lp ? " e metas de longo prazo" : ""));
         const ok = await confirmar("Importar dados do Patrimônio?", res.join("\n") + (fz.length ? "\nE " + fz.join(", ") + "." : "") + "\nO resto (metas, chaves de cotação, outras categorias) continua como está.", "Importar", false);
         if (!ok) return false;
         for (const { g, c: c0, sai } of grupos) {
@@ -6470,6 +6470,7 @@
           }
         }
         if (p.settings) for (const k of ["renda", "aliq", "pgblAporte", "investidoAno"]) if (p.settings[k] != null) S.settings[k] = +p.settings[k];
+        if (p.settings && p.settings.lp && typeof p.settings.lp === "object") { S.settings.lp = Object.assign({}, S.settings.lp || {}, p.settings.lp); }
         if (p.fgts) {
           const d = (S.data.fgts = S.data.fgts || { items: [], moves: [] });
           let it = d.items.find((i) => (p.fgts.id && i.id === p.fgts.id) || (i.nome || "").toLowerCase() === p.fgts.nome.toLowerCase());
